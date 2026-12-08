@@ -3,19 +3,6 @@ import { Badge } from "@/components/ui/badge";
 export type Placeholder = { title: string; phase: string; summary: string; needs: string[]; produces: string[] };
 
 export const PLACEHOLDERS: Record<string, Placeholder> = {
-  "load-flow": {
-    title: "Load flow",
-    phase: "Phase 2",
-    summary:
-      "A DC then AC power flow solved in the browser (TypeScript, Web Worker). Pick a demand scenario, colour lines by loading, and switch a line out to see flows redistribute.",
-    needs: [
-      "Line impedances: today these are typical per-km values marked Estimated",
-      "Transformer ratings and impedances per substation",
-      "Generator dispatch per plant and demand allocation per substation",
-      "pandapower cross-check fixtures so the solver can be tested",
-    ],
-    produces: ["Bus voltages and angles", "Line flows and loading %", "Losses", "Every result tagged Simulated"],
-  },
   "single-line": {
     title: "Substation single-line diagrams",
     phase: "Phase 3",
@@ -27,7 +14,7 @@ export const PLACEHOLDERS: Record<string, Placeholder> = {
     title: "N-1 contingency",
     phase: "Phase 4",
     summary: "Take each line and transformer out in turn, rerun the load flow and list overloads, voltage violations and islanded load.",
-    needs: ["A working load flow (Phase 2)", "Thermal limits per branch"],
+    needs: ["The Phase 2 load flow (built)", "Thermal limits per branch"],
     produces: ["Ranked contingency list", "Comparison with the N-1 flags EWURA publishes"],
   },
   "short-circuit": {

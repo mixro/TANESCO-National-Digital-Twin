@@ -7,9 +7,12 @@ import { useUi } from "@/state/ui";
 import { FUEL_COLORS, KV_COLORS, MAP_THEME, TZ_BOUNDS } from "@/lib/grid";
 import { useTheme } from "@/state/theme";
 import { useBasemap } from "./useBasemap";
+import { useSim } from "@/state/sim";
+import { flowArrows, flowLines } from "@/features/simulation/flowGeo";
+import { LOADING_STOPS, OUT_OF_SERVICE_COLOR } from "@/features/simulation/loading";
 import { KV_LEVELS } from "@/schemas/assets";
 
-const INTERACTIVE = ["substations", "plants", "nodes", ...KV_LEVELS.map((kv) => `lines-${kv}`)];
+const INTERACTIVE = ["substations", "plants", "nodes", ...KV_LEVELS.map((kv) => `lines-${kv}`), "flow-arrows"];
 
 const kvColor: ExpressionSpecification = [
   "match",
@@ -32,6 +35,15 @@ const fuelColor: ExpressionSpecification = [
   "#444",
 ] as unknown as ExpressionSpecification;
 
+const loadingColorExpr: ExpressionSpecification = [
+  "case",
+  ["!=", ["get", "state"], "on"],
+  OUT_OF_SERVICE_COLOR,
+  ["<", ["get", "loading"], 0],
+  "#94a3b8",
+  ["interpolate", ["linear"], ["get", "loading"], ...LOADING_STOPS.flat()],
+] as unknown as ExpressionSpecification;
+
 const LINE_WIDTH: Record<number, number> = { 400: 3.2, 220: 2.4, 132: 1.8, 66: 1.2 };
 
 export function MapView() {
@@ -47,6 +59,11 @@ export function MapView() {
   const plants = useGeo("plants").data;
   const nodes = useGeo("nodes").data;
   const regions = useGeo("regions").data;
+  const simResult = useSim((s) => s.result);
+  const colourByLoading = useSim((s) => s.colourByLoading);
+  const flowOn = colourByLoading && !!simResult;
+  const linesData = useMemo(() => (lines ? flowLines(lines, simResult) : undefined), [lines, simResult]);
+  const arrows = useMemo(() => (lines && flowOn ? flowArrows(lines, simResult) : undefined), [lines, simResult, flowOn]);
 
   // id -> list of coordinates, for flying to the selection
   const positions = useMemo(() => {
@@ -154,8 +171,8 @@ export function MapView() {
         </Source>
       )}
 
-      {lines && (
-        <Source id="lines" type="geojson" data={lines} promoteId="id">
+      {linesData && (
+        <Source id="lines" type="geojson" data={linesData} promoteId="id">
           {[...KV_LEVELS].reverse().map((kv) => (
             <Layer
               key={kv}
@@ -164,10 +181,10 @@ export function MapView() {
               filter={["==", ["get", "kv"], kv]}
               layout={{ visibility: vis(layers[`kv${kv}`]), "line-cap": "round" }}
               paint={{
-                "line-color": KV_COLORS[kv],
-                "line-width": ["interpolate", ["linear"], ["zoom"], 5, LINE_WIDTH[kv] ?? 1, 10, (LINE_WIDTH[kv] ?? 1) * 2],
+                "line-color": flowOn ? loadingColorExpr : KV_COLORS[kv],
+                "line-width": ["interpolate", ["linear"], ["zoom"], 5, (LINE_WIDTH[kv] ?? 1) * (flowOn ? 1.3 : 1), 10, (LINE_WIDTH[kv] ?? 1) * 2.4],
                 "line-dasharray": [4, 2],
-                "line-opacity": 0.85,
+                "line-opacity": flowOn ? ["case", ["==", ["get", "state"], "on"], 0.95, 0.45] : 0.85,
               }}
             />
           ))}
@@ -176,6 +193,18 @@ export function MapView() {
             type="line"
             filter={["==", ["get", "id"], sel]}
             paint={{ "line-color": c.ink, "line-width": 6, "line-opacity": 0.35 }}
+          />
+        </Source>
+      )}
+
+      {arrows && (
+        <Source id="flow-arrows" type="geojson" data={arrows}>
+          <Layer
+            id="flow-arrows"
+            type="line"
+            filter={["in", ["get", "kv"], ["literal", KV_LEVELS.filter((kv) => layers[`kv${kv}`])]]}
+            layout={{ "line-cap": "round", "line-join": "round" }}
+            paint={{ "line-color": loadingColorExpr, "line-width": 2.6 }}
           />
         </Source>
       )}

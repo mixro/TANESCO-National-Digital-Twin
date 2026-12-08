@@ -1,6 +1,10 @@
 import { useUi, type LayerKey } from "@/state/ui";
 import { FUEL_COLORS, KV_COLORS } from "@/lib/grid";
 import { Badge } from "@/components/ui/badge";
+import { Link } from "@tanstack/react-router";
+import { useSim } from "@/state/sim";
+import { LOADING_STOPS } from "@/features/simulation/loading";
+import { fmt } from "@/lib/utils";
 
 const VOLTAGE: { key: LayerKey; kv: 400 | 220 | 132 | 66; label: string }[] = [
   { key: "kv400", kv: 400, label: "400 kV" },
@@ -18,9 +22,51 @@ const OTHER: { key: LayerKey; label: string }[] = [
 export function LayerPanel() {
   const layers = useUi((s) => s.layers);
   const toggle = useUi((s) => s.toggleLayer);
+  const { colourByLoading, setColourByLoading, result, inputs, clearOutages, status } = useSim();
   return (
-    <div className="w-60 rounded-lg border border-slate-200 bg-white/95 p-3 text-sm shadow-sm backdrop-blur">
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Transmission lines</h3>
+    <div className="max-h-[calc(100vh-7rem)] w-60 overflow-y-auto rounded-lg border border-slate-200 bg-white/95 p-3 text-sm shadow-sm backdrop-blur">
+      <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Load flow <Badge variant="simulated">Simulated</Badge>
+      </h3>
+      <label className="flex cursor-pointer items-center gap-2">
+        <input type="checkbox" checked={colourByLoading} onChange={(e) => setColourByLoading(e.target.checked)} className="accent-slate-800" />
+        Colour lines by loading
+      </label>
+      {colourByLoading && (
+        <div className="mt-1.5">
+          <div
+            className="h-2 w-full rounded"
+            style={{ background: `linear-gradient(to right, ${LOADING_STOPS.map(([v, c]) => `${c} ${(v / 120) * 100}%`).join(", ")})` }}
+          />
+          <div className="mt-0.5 flex justify-between text-[10px] text-slate-500">
+            <span>0%</span>
+            <span>50%</span>
+            <span>80%</span>
+            <span>100%</span>
+            <span>120%+</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">Chevrons show the direction of active power. Grey = out of service.</p>
+        </div>
+      )}
+      {result && (
+        <p className="mt-1.5 text-xs text-slate-600">
+          {status === "running" ? "Solving…" : `${result.methodUsed.toUpperCase()} · ${fmt(result.totals.loadMw)} MW load · ${result.overloaded} overloaded`}
+          {inputs.outages.length > 0 && (
+            <>
+              {" · "}
+              {inputs.outages.length} out{" "}
+              <button className="text-sky-700 hover:underline" onClick={clearOutages}>
+                restore
+              </button>
+            </>
+          )}
+        </p>
+      )}
+      <Link to="/load-flow" className="mt-1 inline-block text-xs text-sky-700 hover:underline">
+        Scenarios and results →
+      </Link>
+
+      <h3 className="mb-2 mt-3 border-t border-slate-100 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Transmission lines</h3>
       <ul className="space-y-1">
         {VOLTAGE.map((v) => (
           <li key={v.key}>

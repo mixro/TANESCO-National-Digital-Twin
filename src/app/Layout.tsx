@@ -15,6 +15,7 @@ import {
 import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useApplyTheme } from "@/state/theme";
+import { useSimulationRunner } from "@/state/sim";
 
 type NavItem = { to: string; label: string; icon: ReactNode; soon?: string };
 
@@ -29,9 +30,12 @@ const NAV: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
+    title: "Phase 2 · Simulation",
+    items: [{ to: "/load-flow", label: "Load flow", icon: <Activity className="size-4" /> }],
+  },
+  {
     title: "Coming next",
     items: [
-      { to: "/load-flow", label: "Load flow", icon: <Activity className="size-4" />, soon: "Phase 2" },
       { to: "/single-line", label: "Single-line diagrams", icon: <CircuitBoard className="size-4" />, soon: "Phase 3" },
       { to: "/contingency", label: "N-1 contingency", icon: <ShieldAlert className="size-4" />, soon: "Phase 4" },
       { to: "/short-circuit", label: "Short circuit", icon: <TriangleAlert className="size-4" />, soon: "Phase 5" },
@@ -42,6 +46,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
 
 export function Layout() {
   useApplyTheme();
+  useSimulationRunner();
   return (
     <div className="flex h-full flex-col">
       <div role="note" className="bg-amber-100 px-4 py-1 text-center text-xs text-amber-950">

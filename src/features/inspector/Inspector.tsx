@@ -9,6 +9,8 @@ import { KIND_LABEL, KV_COLORS } from "@/lib/grid";
 import { fmt } from "@/lib/utils";
 import type { Asset, GridNode, Line, Plant, Provenance, SourceRef, Substation, Value } from "@/schemas/assets";
 import { ConfidenceBadge, LocationBadge } from "./ConfidenceBadge";
+import { useSim } from "@/state/sim";
+import { loadingColor } from "@/features/simulation/loading";
 
 export function Inspector() {
   const selectedId = useUi((s) => s.selectedId);
@@ -37,6 +39,9 @@ export function Inspector() {
       </header>
       <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 text-sm">
         {!asset && <p className="text-slate-500">This asset is not in the dataset.</p>}
+        {asset && asset.kind !== "line" && asset.kind !== "plant" && <BusSim id={asset.id} kv={asset.kind === "substation" ? asset.voltagesKv[0] : undefined} />}
+        {asset?.kind === "line" && <LineSim l={asset} />}
+        {asset?.kind === "plant" && <PlantSim p={asset} />}
         {asset?.kind === "substation" && <SubstationBody s={asset} />}
         {asset?.kind === "line" && <LineBody l={asset} />}
         {asset?.kind === "plant" && <PlantBody p={asset} />}
@@ -289,6 +294,109 @@ function ProvenanceBlock({ p, extra }: { p: Provenance; extra: SourceRef[] }) {
         })}
       </ul>
     </Section>
+  );
+}
+
+function SimSection({ children }: { children: ReactNode }) {
+  const status = useSim((s) => s.status);
+  const result = useSim((s) => s.result);
+  if (!result) return null;
+  return (
+    <section className="rounded-md border border-violet-200 bg-violet-100/40 p-2.5">
+      <h3 className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Load flow <ConfidenceBadge level="simulated" />
+        <span className="ml-auto font-normal normal-case text-slate-400">
+          {status === "running" ? "solving…" : `${result.methodUsed.toUpperCase()}, ${result.inputs.demandPct}% demand`}
+        </span>
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function LineSim({ l }: { l: Line }) {
+  const r = useSim((s) => s.result?.lines[l.id]);
+  const out = useSim((s) => s.inputs.outages.includes(l.id));
+  const toggle = useSim((s) => s.toggleOutage);
+  const index = useAssetIndex();
+  const fwd = (r?.pFromMw ?? 0) >= 0;
+  return (
+    <SimSection>
+      {r?.energised ? (
+        <>
+          <Row label="Active power">
+            {fmt(Math.abs(r.pFromMw), 1)} <span className="font-normal text-slate-500">MW</span>
+          </Row>
+          <Row label="Direction">
+            <span className="font-normal">→ {index.get(fwd ? l.to : l.from)?.name}</span>
+          </Row>
+          <Row label="Reactive power (from end)">
+            {fmt(r.qFromMvar, 1)} <span className="font-normal text-slate-500">MVAr</span>
+          </Row>
+          <Row label="Apparent power">
+            {fmt(r.sMva, 1)} <span className="font-normal text-slate-500">MVA</span>
+          </Row>
+          <Row label="Loading">
+            <span style={{ color: loadingColor(r.loadingPct) }}>{r.loadingPct === null ? "—" : `${fmt(r.loadingPct)}%`}</span>
+          </Row>
+          <Row label="Losses">
+            {fmt(r.lossMw, 2)} <span className="font-normal text-slate-500">MW</span>
+          </Row>
+          {r.lengthEstimated && <p className="text-xs text-amber-800">Length not published; estimated from the endpoint positions.</p>}
+        </>
+      ) : (
+        <p className="text-xs text-slate-600">{out ? "Switched out of service." : "Not energised in this case (no generation reaches it)."}</p>
+      )}
+      <Button variant="outline" className="mt-2 w-full" onClick={() => toggle(l.id)}>
+        {out ? "Return to service and rerun" : "Take out of service and rerun"}
+      </Button>
+    </SimSection>
+  );
+}
+
+function BusSim({ id, kv }: { id: string; kv?: number }) {
+  const b = useSim((s) => s.result?.buses[id]);
+  if (!b) return null;
+  return (
+    <SimSection>
+      {b.energised && b.vm !== null ? (
+        <>
+          <Row label="Voltage">
+            <span className={b.vm < 0.9 || b.vm > 1.1 ? "text-amber-600" : ""}>
+              {fmt(b.vm, 3)} <span className="font-normal text-slate-500">pu</span>
+              {kv ? <span className="font-normal text-slate-500"> · {fmt(b.vm * kv, 1)} kV</span> : null}
+            </span>
+          </Row>
+          <Row label="Angle">{fmt(b.vaDeg, 2)}°</Row>
+          <Row label="Load">
+            {fmt(b.loadMw, 1)} <span className="font-normal text-slate-500">MW</span>
+          </Row>
+          {b.genMw > 0.05 && (
+            <Row label="Generation">
+              {fmt(b.genMw, 1)} <span className="font-normal text-slate-500">MW</span>
+            </Row>
+          )}
+        </>
+      ) : (
+        <p className="text-xs text-slate-600">
+          {b.inModel ? "De-energised in this case: outages cut it off from all generation." : "No listed line reaches this substation, so it is not in the flow."}
+        </p>
+      )}
+    </SimSection>
+  );
+}
+
+function PlantSim({ p }: { p: Plant }) {
+  const r = useSim((s) => s.result?.plants[p.id]);
+  if (!r) return null;
+  return (
+    <SimSection>
+      <Row label="Dispatch">
+        {fmt(r.dispatchMw, 1)} <span className="font-normal text-slate-500">MW</span>
+      </Row>
+      <Row label="Share of capacity">{p.capacityMw.value ? `${fmt((r.dispatchMw / p.capacityMw.value) * 100)}%` : "—"}</Row>
+      {r.isSlack && <p className="text-xs text-slate-600">Slack plant: balances losses and any mismatch in its island.</p>}
+    </SimSection>
   );
 }
 

@@ -16,6 +16,17 @@ The geographic twin of the transmission system, as a static frontend (no backend
 - **Light and dark themes**: a Light / Dark / System switch at the bottom of the sidebar, saved per browser. The dark theme uses a near-black navy palette (page `#0b0f14`, cards `#121821`, borders `#1f2a37`, links `#7cc4ff`) and switches the basemap to OpenFreeMap's Dark style.
 - **Shareable links**: the selected asset is kept in the URL, e.g. `#/map?asset=SS-MOR-KIDATU`.
 
+## What Phase 2 adds: load flow
+
+- **Network model** built in the browser from the same data: one bus per substation, the 85 lines with Estimated per-km impedances, published substation peak loads, and the major plants as generators.
+- **Solver** in plain TypeScript, running in a Web Worker: DC power flow and full AC Newton-Raphson (polar, dense Jacobian). It is checked against the IEEE 14-bus case: voltages within 0.0015 pu and angles within 0.02° of the published MATPOWER solution (`tests/powerflow.test.ts`).
+- **Load flow page** (`#/load-flow`) with demand scenarios (system peak, daytime, night minimum, stress), a demand slider, AC/DC switch, power factor and generator voltage. It shows load, generation, losses, highest loading, overloaded lines, the voltage range and unserved load, with tables of line flows, bus voltages and plant dispatch.
+- **Line outages**: untick a line on the page, or use "Take out of service" in the inspector. The case reruns at once, islands are detected, and load cut off from generation is reported as unserved.
+- **Map**: lines coloured by loading (green to red), chevrons showing the direction of power flow, and out-of-service lines in grey. Toggle it in the layer panel.
+- **Inspector**: simulated flow, loading and losses for lines; voltage, angle and load for substations; dispatch for plants.
+
+Every result is labelled **Simulated**, and every modelling input that is not published is labelled **Estimated**. The full list of modelling assumptions is shown on the load flow page and in [docs/LOAD_FLOW.md](docs/LOAD_FLOW.md).
+
 ## Honesty rules for the data
 
 - Nothing is invented. Values come from the EWURA annexes as printed; see [DATA_SOURCES.md](DATA_SOURCES.md).
@@ -38,7 +49,7 @@ Other scripts:
 | --- | --- |
 | `npm run data` | Rebuilds `public/data/*` from `data/raw/*` and validates every record with zod. Fails on a bad row or a dangling reference. |
 | `npm run typecheck` | TypeScript, strict mode |
-| `npm test` | Vitest checks on the generated data (counts, totals, unique IDs, endpoints, confidence rules) |
+| `npm test` | Vitest: data checks, IEEE 14-bus solver validation, and national-grid load flow checks |
 | `npm run build` | data + typecheck + production build into `dist/` |
 | `npm run preview` | Serves the production build |
 
@@ -69,14 +80,16 @@ src/
   features/inspector      inspector panel and confidence badges
   features/tables         substation, line and plant tables
   features/search         asset search
+  features/simulation     load flow page, loading colours, flow arrows
+  sim/                    pure TS: powerflow.ts (DC + AC NR), network.ts (model build, dispatch, islands), worker.ts
   components/ui           badge, button
 tests/                    Vitest data checks
 ```
 
 ## Roadmap
 
-1. **Phase 1 (this release):** data foundation and geographic twin.
-2. **Phase 2:** DC then AC load flow in a Web Worker, cross-checked against pandapower offline. Lines coloured by loading, single-line outage what-ifs.
+1. **Phase 1:** data foundation and geographic twin.
+2. **Phase 2 (this release):** DC and AC load flow in a Web Worker, validated on IEEE 14-bus. Lines coloured by loading, line outage what-ifs.
 3. **Phase 3:** substation single-line diagrams.
 4. **Phase 4:** N-1 contingency screening.
 5. **Phase 5:** short-circuit studies.
