@@ -9,6 +9,8 @@ import { SingleLinePage } from "@/features/sld/SingleLinePage";
 import { ContingencyPage } from "@/features/studies/ContingencyPage";
 import { FaultPage } from "@/features/studies/FaultPage";
 import { DistributionPage } from "@/features/distribution/DistributionPage";
+import { FrequencyPage } from "@/features/dynamics/FrequencyPage";
+import { InterconnectionsPage } from "@/features/dynamics/InterconnectionsPage";
 
 const rootRoute = createRootRoute({ component: Layout });
 
@@ -93,6 +95,9 @@ const distributionRoute = createRoute({
   component: DistributionPage,
 });
 
+const frequencyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/frequency", component: FrequencyPage });
+const interconnectionsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/interconnections", component: InterconnectionsPage });
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   mapRoute,
@@ -105,6 +110,8 @@ const routeTree = rootRoute.addChildren([
   faultRoute,
   aboutRoute,
   distributionRoute,
+  frequencyRoute,
+  interconnectionsRoute,
 ]);
 
 // Hash history keeps deep links working on any static host (GitHub Pages, Netlify, …).

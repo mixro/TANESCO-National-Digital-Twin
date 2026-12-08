@@ -81,7 +81,14 @@ function FlowLabel({ x, y, bay }: { x: number; y: number; bay: Bay }) {
   );
 }
 
-function BayAbove({ bay, busY, color, selected, onBreaker, onSelect }: { bay: Bay; busY: number; color: string; selected: boolean } & Pick<Props, "onBreaker" | "onSelect">) {
+/** Estimated relay functions on each bay (see src/sim/protection.ts). */
+function relayTag(kind: string, kv: number | null): string | null {
+  if (kind === "line") return kv !== null && kv >= 132 ? "21" : "51";
+  if (kind === "gen") return "51V·81";
+  return null;
+}
+
+function BayAbove({ bay, busY, color, selected, onBreaker, onSelect, kv }: { bay: Bay; busY: number; color: string; selected: boolean; kv: number | null } & Pick<Props, "onBreaker" | "onSelect">) {
   const live = bay.closed && bay.energised;
   const stroke = live ? color : DEAD;
   const dash = live ? undefined : "5 4";
@@ -102,6 +109,12 @@ function BayAbove({ bay, busY, color, selected, onBreaker, onSelect }: { bay: Ba
         onClick={() => onBreaker(bay)}
         title={bay.switchId ? `${bay.closed ? "Open" : "Close"} breaker: ${bay.label}` : `${bay.label} (not switchable in the model)`}
       />
+      {relayTag(bay.kind, kv) && (
+        <text x={x + 12} y={yBrk + 4} fontSize={9} className="fill-violet-800 font-mono">
+          <title>Estimated protection: {bay.kind === "line" ? (kv !== null && kv >= 132 ? "distance (21)" : "overcurrent (51)") : "generator backup overcurrent and frequency (51V, 81)"}</title>
+          {relayTag(bay.kind, kv)}
+        </text>
+      )}
       <line x1={x} y1={yBrk - BREAKER / 2} x2={x} y2={yEnd} stroke={stroke} strokeWidth={2} strokeDasharray={dash} />
       {bay.kind === "gen" ? (
         <g>
@@ -254,6 +267,12 @@ export function SldDiagram({ model, selectedId, onBreaker, onSelect }: Props) {
               <g key={t.key}>
                 <line x1={t.x} y1={t.yTop} x2={t.x} y2={t.yTop + 30} stroke={color} strokeWidth={2} />
                 <Breaker x={t.x} y={t.yTop + 40} closed={closed} interactive={!!t.switchId} onClick={toggle} title={title} />
+                {t.switchId && (
+                  <text x={t.x - 12} y={t.yTop + 44} fontSize={9} textAnchor="end" className="fill-violet-800 font-mono">
+                    <title>Estimated protection: transformer differential (87T) and HV backup overcurrent (51)</title>
+                    87T·51
+                  </text>
+                )}
                 <line x1={t.x} y1={t.yTop + 48} x2={t.x} y2={mid - 30} stroke={color} strokeWidth={2} strokeDasharray={live ? undefined : "5 4"} />
                 <circle cx={t.x} cy={mid - 12} r={18} fill="none" stroke={live && t.hvKv ? KV_COLORS[t.hvKv] : color} strokeWidth={2.2} />
                 <circle cx={t.x} cy={mid + 12} r={18} fill="none" stroke={live && t.lvKv ? KV_COLORS[t.lvKv] : color} strokeWidth={2.2} />
@@ -288,7 +307,7 @@ export function SldDiagram({ model, selectedId, onBreaker, onSelect }: Props) {
                 {lv.bays
                   .filter((b) => !b.below)
                   .map((b) => (
-                    <BayAbove key={b.key} bay={b} busY={lv.y} color={color} selected={selectedId === b.targetId} onBreaker={onBreaker} onSelect={onSelect} />
+                    <BayAbove key={b.key} bay={b} busY={lv.y} color={color} kv={lv.kv} selected={selectedId === b.targetId} onBreaker={onBreaker} onSelect={onSelect} />
                   ))}
                 {lv.bays
                   .filter((b) => b.below)
@@ -300,6 +319,12 @@ export function SldDiagram({ model, selectedId, onBreaker, onSelect }: Props) {
                     ),
                   )}
                 <line x1={lv.x0} y1={lv.y} x2={lv.x1} y2={lv.y} stroke={busColor} strokeWidth={7} strokeLinecap="round" />
+                {lv.kv !== null && lv.kv >= 132 && (
+                  <text x={lv.x1} y={lv.y + 22} fontSize={9} textAnchor="end" className="fill-violet-800 font-mono">
+                    <title>Estimated protection: busbar differential (87B)</title>
+                    87B
+                  </text>
+                )}
                 <text x={lv.x0} y={lv.y + 22} fontSize={12} fontWeight={700} fill={busColor}>
                   {lv.label ?? (lv.kv ? `${lv.kv} kV bus` : "Bus (voltage not known)")}
                 </text>

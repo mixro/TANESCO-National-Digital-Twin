@@ -1,6 +1,8 @@
 import { Link, Outlet } from "@tanstack/react-router";
 import {
   Activity,
+  AudioWaveform,
+  Globe,
   Cable,
   CircuitBoard,
   Factory,
@@ -42,12 +44,19 @@ const NAV: { title: string; items: NavItem[] }[] = [
     title: "Phase 4 · Power-system studies",
     items: [
       { to: "/contingency", label: "N-1 contingency", icon: <ShieldAlert className="size-4" /> },
-      { to: "/short-circuit", label: "Fault simulation", icon: <TriangleAlert className="size-4" /> },
+      { to: "/short-circuit", label: "Faults and protection", icon: <TriangleAlert className="size-4" /> },
     ],
   },
   {
     title: "Phase 6 · Distribution",
     items: [{ to: "/distribution", label: "Region explorer", icon: <Waypoints className="size-4" /> }],
+  },
+  {
+    title: "Phase 7 · Protection and dynamics",
+    items: [
+      { to: "/frequency", label: "Frequency response", icon: <AudioWaveform className="size-4" /> },
+      { to: "/interconnections", label: "Interconnections", icon: <Globe className="size-4" /> },
+    ],
   },
 ];
 

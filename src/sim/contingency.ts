@@ -55,7 +55,7 @@ export interface ContingencyResult {
 }
 
 export const inputsKey = (i: SimInputs) =>
-  JSON.stringify([i.method, i.demandPct, i.powerFactor, i.genVoltage, i.autoControl, [...i.outages].sort(), [...i.plantOutages].sort()]);
+  JSON.stringify([i.method, i.demandPct, i.powerFactor, i.genVoltage, i.autoControl, [...i.outages].sort(), [...i.plantOutages].sort(), Object.entries(i.interchange ?? {}).filter(([, v]) => v).sort()]);
 
 function violationsOf(r: SimResult): Violation[] {
   const v: Violation[] = [];

@@ -17,6 +17,8 @@ import { OUTCOME_COLOR, OUTCOME_LABEL } from "@/features/studies/outcomes";
 import { useDistribution, useDistScenario } from "@/state/distribution";
 import { feederFault, CONDUCTORS } from "@/sim/distribution";
 import { regionByCode } from "@/sim/distributionStats";
+import { useProtection } from "@/state/protection";
+import { RELAY_LABEL, feederRelaySettings, type Relay } from "@/sim/protection";
 
 export function Inspector() {
   const selectedId = useUi((s) => s.selectedId);
@@ -52,6 +54,7 @@ export function Inspector() {
         {asset?.kind === "line" && <LineSim l={asset} />}
         {asset?.kind === "plant" && <PlantSim p={asset} />}
         {asset && <StudiesSection id={asset.id} kind={asset.kind} />}
+        {asset && <ProtectionSection id={asset.id} />}
         {asset?.kind === "substation" && <SubstationFeeders s={asset} />}
         {asset?.kind === "substation" && <SubstationBody s={asset} />}
         {asset?.kind === "line" && <LineBody l={asset} />}
@@ -611,6 +614,13 @@ function FeederBody({ id }: { id: string }) {
           </p>
         )}
       </Section>
+      <Section title="Protection (Estimated)">
+        {feederRelaySettings(f.kv, f.ratingMva, f.recloserAt !== null).map((x) => (
+          <Row key={x.label} label={x.label}>
+            <span className="text-xs">{x.value}</span>
+          </Row>
+        ))}
+      </Section>
       {rel && (
         <Section title="Reliability (placeholder)">
           <Row label="SAIFI" badge={<Badge variant="synthetic">Synthetic</Badge>}>{fmt(rel.saifi, 1)}</Row>
@@ -634,6 +644,45 @@ function SubstationFeeders({ s }: { s: Substation }) {
       </p>
       <Link to="/distribution" search={{ region: s.region }} className="mt-1 inline-block text-xs text-sky-700 hover:underline">
         Open in the region explorer →
+      </Link>
+    </Section>
+  );
+}
+
+// ---------- protection ----------
+
+function ProtectionSection({ id }: { id: string }) {
+  const prot = useProtection();
+  if (!prot) return null;
+  const { scheme, topo } = prot;
+  let relays: Relay[] = scheme.byElement.get(id) ?? [];
+  if (!relays.length) {
+    // a substation: its busbars and the transformers it owns
+    const trIds = new Set(topo.transformers.filter((t) => t.sub === id).map((t) => t.id));
+    relays = (scheme.byAsset.get(id) ?? []).filter((r) => r.kind === "87B" || trIds.has(r.element));
+  }
+  if (!relays.length) return null;
+  return (
+    <Section title="Protection (Estimated)">
+      <div className="space-y-1.5">
+        {relays.map((r) => (
+          <details key={r.id} className="rounded-md border border-slate-200 px-2 py-1">
+            <summary className="cursor-pointer text-xs">
+              <span className="mr-1.5 inline-block w-9 rounded bg-slate-100 text-center font-mono text-[10px]">{r.kind}</span>
+              {r.name}
+            </summary>
+            <p className="mt-1 text-[11px] text-slate-500">{RELAY_LABEL[r.kind]}</p>
+            {r.settings.map((x) => (
+              <div key={x.label} className="flex justify-between gap-3 border-t border-slate-100 py-1 text-xs">
+                <span className="text-slate-500">{x.label}</span>
+                <span className="text-right">{x.value}</span>
+              </div>
+            ))}
+          </details>
+        ))}
+      </div>
+      <Link to="/short-circuit" className="mt-1 inline-block text-xs text-sky-700 hover:underline">
+        Simulate fault clearing →
       </Link>
     </Section>
   );

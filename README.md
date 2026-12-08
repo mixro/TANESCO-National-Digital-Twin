@@ -68,6 +68,22 @@ TANESCO does not publish feeder routes or registers, so this layer is **generate
 
 Details and caveats: [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
+## What Phase 7 adds: protection, frequency response and interconnections
+
+- **Estimated protection schemes**:
+  - distance (21) on lines of 132 kV and above, with teleprotection on 220/400 kV;
+  - overcurrent (51) on 66 kV lines;
+  - transformer differential and backup overcurrent;
+  - busbar differential on 132 kV and above;
+  - generator backup and under/over-frequency relays.
+  
+  Settings are shown in the inspector, and relay tags are drawn on the single-line diagrams.
+- **Fault-clearing sequence** on the Faults and protection page: put a fault on a busbar or along a line, and step through which relays pick up, operate and reset, and which breakers open, in time order. The network is solved again after every breaker opens. You can switch busbar protection and teleprotection off, and apply the resulting trips to the load flow.
+- **Frequency response** (`/frequency`): an aggregate swing-equation model with governors, load relief and five under-frequency load-shedding stages. It shows the frequency, nadir and recovery after any generator trip, including one JNHPP unit or the whole plant. ECharts plots and a ranking of every single-plant trip are included.
+- **International interconnections** (`/interconnections`): each link is labelled Operational, Under construction, Planned, Proposed or Not yet verified, with dated sources. Simulated imports and exports feed the load flow.
+
+Details and caveats: [docs/PROTECTION_DYNAMICS.md](docs/PROTECTION_DYNAMICS.md).
+
 ## Honesty rules for the data
 
 - Nothing is invented. Values come from the EWURA annexes as printed; see [DATA_SOURCES.md](DATA_SOURCES.md).
@@ -125,12 +141,14 @@ src/
   features/sld            single-line layout (pure), SVG diagram, single-line page
   features/studies        N-1 contingency and fault simulation pages
   features/distribution   region explorer page and feeder map geometry
+  features/dynamics       frequency response and interconnections pages
   sim/                    pure TS: topology.ts (buses per kV, transformers, shunts), powerflow.ts (DC + AC NR), network.ts (model build, dispatch, islands), contingency.ts,
                           shortcircuit.ts (IEC 60909-style), distribution.ts (synthetic feeders, radial load flow, feeder faults),
-                          distributionStats.ts (published statistics, region table), worker.ts and studiesWorker.ts
+                          distributionStats.ts (published statistics, region table), protection.ts (relays, fault clearing),
+                          frequency.ts (aggregate frequency response), interconnections.ts, worker.ts and studiesWorker.ts
 scripts/validation/       pandapower script that produces the short-circuit test fixture
   components/ui           badge, button
-tests/                    Vitest: data, IEEE 14-bus load flow, national model, single-line layout, N-1, short circuit (pandapower fixture), synthetic distribution
+tests/                    Vitest: data, IEEE 14-bus load flow, national model, single-line layout, N-1, short circuit (pandapower fixture), synthetic distribution, protection, frequency response, cross-border exchange
 ```
 
 ## Roadmap
@@ -140,8 +158,9 @@ tests/                    Vitest: data, IEEE 14-bus load flow, national model, s
 3. **Phase 3:** generated single-line diagrams for substations and plants, with the load flow overlaid and switchable breakers.
 4. **Phase 4:** N-1 contingency screening of lines and plants, and IEC 60909-style fault levels with a fault simulator.
 5. **Phase 5:** one bus per voltage level, Estimated transformers with tap changers, capacitor banks and switchable line reactors.
-6. **Phase 6 (this release):** synthetic 33 kV and 11 kV feeders by region with loading, faults, outages and placeholder reliability indices.
-7. **Next:** regional SAIFI/SAIDI transcribed from EWURA's charts, real feeder data for a pilot region if a partner can share it, single-phase faults, generator reactive limits.
+6. **Phase 6:** synthetic 33 kV and 11 kV feeders by region with loading, faults, outages and placeholder reliability indices.
+7. **Phase 7 (this release):** Estimated protection with fault-clearing sequences, aggregate frequency response with load shedding, and international interconnections with simulated exchange.
+8. **Next:** live SCADA integration needs TANESCO data and a backend. Before that: the Grid Code's own load-shedding schedule, single-phase faults and earth-fault protection, regional SAIFI/SAIDI from EWURA's charts, generator reactive limits.
 
 A FastAPI + PostGIS backend can replace the static files later by changing `src/data/api.ts` only.
 

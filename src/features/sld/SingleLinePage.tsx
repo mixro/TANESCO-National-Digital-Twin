@@ -185,6 +185,18 @@ export function SingleLinePage() {
 
         <section className="flex flex-wrap gap-x-8 gap-y-3 rounded-lg border border-slate-200 bg-white p-4 text-xs text-slate-600">
           <div>
+            <p className="mb-1.5 font-semibold text-slate-800">Protection (Estimated)</p>
+            <p className="max-w-64">
+              <span className="font-mono text-violet-800">21</span> distance, <span className="font-mono text-violet-800">51</span> overcurrent,{" "}
+              <span className="font-mono text-violet-800">87T</span> transformer and <span className="font-mono text-violet-800">87B</span> busbar
+              differential, <span className="font-mono text-violet-800">81</span> frequency. Settings are in the inspector; the{" "}
+              <Link to="/short-circuit" className="text-sky-700 hover:underline">
+                fault page
+              </Link>{" "}
+              simulates how they clear a fault.
+            </p>
+          </div>
+          <div>
             <p className="mb-1.5 font-semibold text-slate-800">Breakers</p>
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1.5">

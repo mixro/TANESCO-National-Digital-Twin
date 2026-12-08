@@ -6,6 +6,7 @@ import { Inspector } from "@/features/inspector/Inspector";
 import { ConfidenceBadge } from "@/features/inspector/ConfidenceBadge";
 import { Stat } from "@/features/simulation/LoadFlowPage";
 import { SC_ASSUMPTIONS, faultAt } from "@/sim/shortcircuit";
+import { ClearingSection } from "./ClearingSection";
 import { useStudies } from "@/state/studies";
 import { useSim } from "@/state/sim";
 import { useUi } from "@/state/ui";
@@ -164,6 +165,8 @@ export function FaultPage() {
             </div>
           </section>
         )}
+
+        {sc && faultBus && <ClearingSection key={faultBus} sc={sc} asset={faultBus} />}
 
         {sc && (
           <section>

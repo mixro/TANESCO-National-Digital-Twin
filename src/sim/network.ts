@@ -39,6 +39,11 @@ export interface SimInputs {
   plantOutages: string[];
   /** Automatic transformer tap changers and capacitor bank switching (AC only). */
   autoControl: boolean;
+  /**
+   * Simulated cross-border exchange, MW at unity power factor, by connection point (substation or node id).
+   * Positive = export from Tanzania (a load there), negative = import (an injection).
+   */
+  interchange?: Record<string, number>;
 }
 
 /** Tap ratios and capacitor steps, carried from one solve to the next as a warm start. */
@@ -83,7 +88,7 @@ export const ASSUMPTIONS: string[] = [
   "Load at each substation = published peak load × the demand level, at the chosen power factor.",
   "Generation is dispatched in proportion to installed capacity within each island; the largest plant in an island is the slack and absorbs losses.",
   `Plants of ${PV_MIN_MW} MW or more hold their voltage setpoint with unlimited reactive power; smaller plants run at unity power factor.`,
-  "Zanzibar, the Kenya interconnector (Isinya) and the SGR traction loads are set to zero load.",
+  "Zanzibar and the SGR traction loads are set to zero load. Cross-border exchange is zero unless set on the Interconnections page (then a unity power factor load or injection at the connection point).",
   ...ASSUMED_TIES.map((t) => t.note),
   ...CROSS_SITE_TRANSFORMERS.map((t) => t.note),
 ];
@@ -121,6 +126,8 @@ export interface BusResult {
   vaDeg: number | null;
   loadMw: number;
   loadMvar: number;
+  /** Simulated cross-border exchange served here, MW (positive = export). */
+  exchangeMw: number;
   genMw: number;
   genMvar: number;
 }
@@ -186,6 +193,8 @@ export interface SimResult {
     loadMw: number;
     genMw: number;
     lossesMw: number;
+    /** Net simulated export (negative = import). */
+    exchangeMw: number;
     unservedMw: number;
     outsideModelMw: number;
     capacityMw: number;
@@ -275,6 +284,14 @@ export function runSimulation(
     const p = (s.peakLoadMva.value ?? 0) * (inputs.demandPct / 100) * pf;
     pd[i] = p;
     qd[i] = p * tanPhi;
+  }
+  // cross-border exchange on the highest level of its connection point
+  const px = new Array<number>(n).fill(0);
+  for (const [id, mw] of Object.entries(inputs.interchange ?? {})) {
+    const i = topo.topBus(id);
+    if (i === undefined || !mw) continue;
+    pd[i] = (pd[i] as number) + mw;
+    px[i] = mw;
   }
 
   // generators on the highest level
@@ -601,6 +618,9 @@ export function runSimulation(
     };
   }
 
+  // exchange actually served at each bus (scaled with the load when an island is short of generation)
+  const pxServed = pdServed.map((v, i) => ((pd[i] as number) !== 0 ? (v * (px[i] as number)) / (pd[i] as number) : 0));
+
   // per-asset bus summaries
   const buses: Record<string, BusResult> = {};
   for (const [id, idx] of topo.levels) {
@@ -613,8 +633,9 @@ export function runSimulation(
       inModel: idx.some((i) => inModel[i]),
       vm: vm[top] ?? null,
       vaDeg: va[top] ?? null,
-      loadMw: idx.reduce((a, i) => a + (pdServed[i] as number), 0),
+      loadMw: idx.reduce((a, i) => a + (pdServed[i] as number) - (pxServed[i] as number), 0),
       loadMvar: idx.reduce((a, i) => a + (qdServed[i] as number), 0),
+      exchangeMw: idx.reduce((a, i) => a + (pxServed[i] as number), 0),
       genMw: idx.reduce((a, i) => a + (pg[i] as number), 0),
       genMvar: idx.reduce((a, i) => a + (qg[i] as number), 0),
     };
@@ -630,7 +651,8 @@ export function runSimulation(
     if (!minV || v < minV.vm) minV = { id: subOf[i] as string, vm: v, kv: kvOf[i] ?? null };
     if (!maxV || v > maxV.vm) maxV = { id: subOf[i] as string, vm: v, kv: kvOf[i] ?? null };
   }
-  const totalLoad = pdServed.reduce((a, b) => a + b, 0);
+  const totalExchange = pxServed.reduce((a, b) => a + b, 0);
+  const totalLoad = pdServed.reduce((a, b) => a + b, 0) - totalExchange;
   const totalGen = pg.reduce((a, b) => a + b, 0);
 
   return {
@@ -642,7 +664,8 @@ export function runSimulation(
     totals: {
       loadMw: totalLoad,
       genMw: totalGen,
-      lossesMw: totalGen - totalLoad,
+      lossesMw: totalGen - totalLoad - totalExchange,
+      exchangeMw: totalExchange,
       unservedMw,
       outsideModelMw,
       capacityMw: assets.plants.reduce((a, p) => a + (p.capacityMw.value ?? 0), 0),
