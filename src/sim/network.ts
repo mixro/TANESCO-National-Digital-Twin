@@ -20,9 +20,11 @@ export interface SimInputs {
   /** Generator voltage setpoint, pu. */
   genVoltage: number;
   outages: string[];
+  /** Plants switched off (generator breaker open). */
+  plantOutages: string[];
 }
 
-export const DEFAULT_INPUTS: SimInputs = { method: "ac", demandPct: 65, powerFactor: 0.98, genVoltage: 1.02, outages: [] };
+export const DEFAULT_INPUTS: SimInputs = { method: "ac", demandPct: 65, powerFactor: 0.98, genVoltage: 1.02, outages: [], plantOutages: [] };
 
 export const SCENARIOS: { id: string; label: string; demandPct: number; note: string }[] = [
   { id: "peak", label: "System peak", demandPct: 65, note: "Substation peaks do not all happen at once; 65% of their sum is assumed coincident." },
@@ -94,6 +96,15 @@ export interface PlantResult {
   id: string;
   dispatchMw: number;
   isSlack: boolean;
+  inService: boolean;
+}
+
+export interface TieResult {
+  id: string;
+  a: string;
+  b: string;
+  pFromMw: number;
+  pToMw: number;
 }
 
 export interface SimResult {
@@ -117,6 +128,7 @@ export interface SimResult {
   lines: Record<string, LineResult>;
   buses: Record<string, BusResult>;
   plants: Record<string, PlantResult>;
+  ties: Record<string, TieResult>;
   warnings: string[];
   ms: number;
 }
@@ -181,7 +193,9 @@ export function runSimulation(assets: SimAssets, inputs: SimInputs, positions: R
 
   // generators, grouped per bus
   const gensAt = new Map<number, Plant[]>();
+  const plantOut = new Set(inputs.plantOutages ?? []);
   for (const p of assets.plants) {
+    if (plantOut.has(p.id)) continue;
     if (!p.connectsTo || !ix.has(p.connectsTo) || !p.capacityMw.value) continue;
     const i = ix.get(p.connectsTo) as number;
     gensAt.set(i, [...(gensAt.get(i) ?? []), p]);
@@ -269,7 +283,7 @@ export function runSimulation(assets: SimAssets, inputs: SimInputs, positions: R
       continue;
     }
     if (members.length === 1 && load === 0) {
-      gens.forEach(({ p }) => (plantResults[p.id] = { id: p.id, dispatchMw: 0, isSlack: false }));
+      gens.forEach(({ p }) => (plantResults[p.id] = { id: p.id, dispatchMw: 0, isSlack: false, inService: true }));
       continue;
     }
     energisedIslands++;
@@ -333,6 +347,7 @@ export function runSimulation(assets: SimAssets, inputs: SimInputs, positions: R
           id: p.id,
           dispatchMw: capHere ? ((pg[i] as number) * (p.capacityMw.value ?? 0)) / capHere : 0,
           isSlack: i === slackGen.bus && p.id === slackGen.p.id,
+          inService: true,
         };
       }
     }
@@ -342,7 +357,13 @@ export function runSimulation(assets: SimAssets, inputs: SimInputs, positions: R
       warnings.push(`${slackPlant.name} (slack) is above its installed capacity: ${Math.round(sp.dispatchMw)} MW.`);
     }
   }
-  for (const p of assets.plants) plantResults[p.id] ??= { id: p.id, dispatchMw: 0, isSlack: false };
+  for (const p of assets.plants) plantResults[p.id] ??= { id: p.id, dispatchMw: 0, isSlack: false, inService: !plantOut.has(p.id) };
+
+  const ties: Record<string, TieResult> = {};
+  for (const t of ASSUMED_TIES) {
+    const f = flowOf.get(t.id);
+    ties[t.id] = { id: t.id, a: t.a, b: t.b, pFromMw: f?.pf ?? 0, pToMw: f?.pt ?? 0 };
+  }
 
   // results
   const lines: Record<string, LineResult> = {};
@@ -408,6 +429,7 @@ export function runSimulation(assets: SimAssets, inputs: SimInputs, positions: R
     lines,
     buses,
     plants: plantResults,
+    ties,
     warnings,
     ms: performance.now() - t0,
   };

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { X, ExternalLink } from "lucide-react";
+import { X, ExternalLink, CircuitBoard } from "lucide-react";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAssets, useSources } from "@/data/api";
@@ -39,6 +40,7 @@ export function Inspector() {
       </header>
       <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 text-sm">
         {!asset && <p className="text-slate-500">This asset is not in the dataset.</p>}
+        {asset && asset.kind !== "line" && <OpenSld id={asset.id} />}
         {asset && asset.kind !== "line" && asset.kind !== "plant" && <BusSim id={asset.id} kv={asset.kind === "substation" ? asset.voltagesKv[0] : undefined} />}
         {asset?.kind === "line" && <LineSim l={asset} />}
         {asset?.kind === "plant" && <PlantSim p={asset} />}
@@ -386,9 +388,35 @@ function BusSim({ id, kv }: { id: string; kv?: number }) {
   );
 }
 
+function OpenSld({ id }: { id: string }) {
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  const search = useRouterState({ select: (s) => s.location.search as { asset?: string } });
+  if (path === "/single-line" && search.asset === id) return null;
+  return (
+    <Link
+      to="/single-line"
+      search={{ asset: id }}
+      className="flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium hover:bg-slate-50"
+    >
+      <CircuitBoard className="size-4" /> Open single-line diagram
+    </Link>
+  );
+}
+
 function PlantSim({ p }: { p: Plant }) {
   const r = useSim((s) => s.result?.plants[p.id]);
-  if (!r) return null;
+  const out = useSim((s) => s.inputs.plantOutages.includes(p.id));
+  const toggle = useSim((s) => s.togglePlant);
+  if (!r && !out) return null;
+  if (out || !r)
+    return (
+      <SimSection>
+        <p className="text-sm font-medium text-slate-700">Out of service (switched out by you).</p>
+        <Button variant="outline" className="mt-2 w-full" onClick={() => toggle(p.id)}>
+          Return to service
+        </Button>
+      </SimSection>
+    );
   return (
     <SimSection>
       <Row label="Dispatch">
@@ -396,6 +424,9 @@ function PlantSim({ p }: { p: Plant }) {
       </Row>
       <Row label="Share of capacity">{p.capacityMw.value ? `${fmt((r.dispatchMw / p.capacityMw.value) * 100)}%` : "—"}</Row>
       {r.isSlack && <p className="text-xs text-slate-600">Slack plant: balances losses and any mismatch in its island.</p>}
+      <Button variant="outline" className="mt-2 w-full" onClick={() => toggle(p.id)}>
+        Take out of service
+      </Button>
     </SimSection>
   );
 }

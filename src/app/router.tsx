@@ -6,6 +6,7 @@ import { AboutPage } from "@/routes/AboutPage";
 import { PLACEHOLDERS, PlaceholderPage } from "@/routes/PlaceholderPage";
 import { LinesTable, PlantsTable, SubstationsTable } from "@/features/tables/AssetTables";
 import { LoadFlowPage } from "@/features/simulation/LoadFlowPage";
+import { SingleLinePage } from "@/features/sld/SingleLinePage";
 
 const rootRoute = createRootRoute({ component: Layout });
 
@@ -63,6 +64,14 @@ const plantsRoute = createRoute({
 
 const loadFlowRoute = createRoute({ getParentRoute: () => rootRoute, path: "/load-flow", component: LoadFlowPage });
 
+const singleLineRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/single-line",
+  validateSearch: (s: Record<string, unknown>): { asset?: string } =>
+    typeof s.asset === "string" && s.asset ? { asset: s.asset } : {},
+  component: SingleLinePage,
+});
+
 const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: "/about", component: AboutPage });
 
 const placeholderRoutes = Object.entries(PLACEHOLDERS).map(([path, p]) =>
@@ -76,6 +85,7 @@ const routeTree = rootRoute.addChildren([
   linesRoute,
   plantsRoute,
   loadFlowRoute,
+  singleLineRoute,
   aboutRoute,
   ...placeholderRoutes,
 ]);

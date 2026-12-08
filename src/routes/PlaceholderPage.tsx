@@ -3,13 +3,6 @@ import { Badge } from "@/components/ui/badge";
 export type Placeholder = { title: string; phase: string; summary: string; needs: string[]; produces: string[] };
 
 export const PLACEHOLDERS: Record<string, Placeholder> = {
-  "single-line": {
-    title: "Substation single-line diagrams",
-    phase: "Phase 3",
-    summary: "SVG single-line diagrams per substation built from a small symbol library: busbars, bays, breakers, isolators and transformers.",
-    needs: ["Busbar arrangement and bay list per substation", "Transformer count and ratings"],
-    produces: ["One diagram per grid substation, linked from the inspector"],
-  },
   contingency: {
     title: "N-1 contingency",
     phase: "Phase 4",

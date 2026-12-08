@@ -12,6 +12,7 @@ type SimState = {
   colourByLoading: boolean;
   setInputs: (p: Partial<SimInputs>) => void;
   toggleOutage: (lineId: string) => void;
+  togglePlant: (plantId: string) => void;
   clearOutages: () => void;
   setColourByLoading: (on: boolean) => void;
 };
@@ -30,7 +31,14 @@ export const useSim = create<SimState>((set) => ({
       else o.add(id);
       return { inputs: { ...s.inputs, outages: [...o] } };
     }),
-  clearOutages: () => set((s) => ({ inputs: { ...s.inputs, outages: [] } })),
+  togglePlant: (id) =>
+    set((s) => {
+      const o = new Set(s.inputs.plantOutages);
+      if (o.has(id)) o.delete(id);
+      else o.add(id);
+      return { inputs: { ...s.inputs, plantOutages: [...o] } };
+    }),
+  clearOutages: () => set((s) => ({ inputs: { ...s.inputs, outages: [], plantOutages: [] } })),
   setColourByLoading: (on) => set({ colourByLoading: on }),
 }));
 

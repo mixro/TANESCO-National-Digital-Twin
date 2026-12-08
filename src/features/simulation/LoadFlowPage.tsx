@@ -49,7 +49,7 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
 }
 
 export function LoadFlowPage() {
-  const { inputs, result, status, error, setInputs, toggleOutage, clearOutages } = useSim();
+  const { inputs, result, status, error, setInputs, toggleOutage, togglePlant, clearOutages } = useSim();
   const { data: assets } = useAssets();
   const index = useAssetIndex();
   const select = useUi((s) => s.select);
@@ -156,8 +156,10 @@ export function LoadFlowPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <span className="w-28 text-sm text-slate-500">Outages</span>
-            {inputs.outages.length === 0 ? (
-              <span className="text-sm text-slate-500">None. Untick a line below, or use the inspector, to switch it out.</span>
+            {inputs.outages.length + inputs.plantOutages.length === 0 ? (
+              <span className="text-sm text-slate-500">
+                None. Untick a line below, use the inspector, or open a breaker on a single-line diagram.
+              </span>
             ) : (
               <>
                 {inputs.outages.map((id) => (
@@ -168,6 +170,16 @@ export function LoadFlowPage() {
                     title="Restore"
                   >
                     {nameOf(id)} ×
+                  </button>
+                ))}
+                {inputs.plantOutages.map((id) => (
+                  <button
+                    key={id}
+                    onClick={() => togglePlant(id)}
+                    className="rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-xs hover:bg-slate-200"
+                    title="Return plant to service"
+                  >
+                    {nameOf(id)} (plant) ×
                   </button>
                 ))}
                 <Button variant="ghost" onClick={clearOutages}>

@@ -34,9 +34,12 @@ const NAV: { title: string; items: NavItem[] }[] = [
     items: [{ to: "/load-flow", label: "Load flow", icon: <Activity className="size-4" /> }],
   },
   {
+    title: "Phase 3 · Substations",
+    items: [{ to: "/single-line", label: "Single-line diagrams", icon: <CircuitBoard className="size-4" /> }],
+  },
+  {
     title: "Coming next",
     items: [
-      { to: "/single-line", label: "Single-line diagrams", icon: <CircuitBoard className="size-4" />, soon: "Phase 3" },
       { to: "/contingency", label: "N-1 contingency", icon: <ShieldAlert className="size-4" />, soon: "Phase 4" },
       { to: "/short-circuit", label: "Short circuit", icon: <TriangleAlert className="size-4" />, soon: "Phase 5" },
       { to: "/distribution", label: "Distribution networks", icon: <Waypoints className="size-4" />, soon: "Phase 6" },

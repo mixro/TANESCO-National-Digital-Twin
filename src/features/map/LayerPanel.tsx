@@ -51,10 +51,10 @@ export function LayerPanel() {
       {result && (
         <p className="mt-1.5 text-xs text-slate-600">
           {status === "running" ? "Solving…" : `${result.methodUsed.toUpperCase()} · ${fmt(result.totals.loadMw)} MW load · ${result.overloaded} overloaded`}
-          {inputs.outages.length > 0 && (
+          {inputs.outages.length + inputs.plantOutages.length > 0 && (
             <>
               {" · "}
-              {inputs.outages.length} out{" "}
+              {inputs.outages.length + inputs.plantOutages.length} out{" "}
               <button className="text-sky-700 hover:underline" onClick={clearOutages}>
                 restore
               </button>

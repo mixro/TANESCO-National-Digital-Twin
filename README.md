@@ -12,7 +12,7 @@ The geographic twin of the transmission system, as a static frontend (no backend
 - **Search** across substations, lines and plants. Selecting a result flies the map to it.
 - **Asset inspector** (right-hand panel): capacity, peak load, loading, N-1 flag, connected lines, and where every number came from. Each value carries a confidence badge: Published, Estimated, Simulated, Verified or Unknown. Every position carries an "Approximate location" badge.
 - **Tables** for substations, lines and plants with sorting and filters. Selecting a row opens the inspector.
-- **Placeholder pages** for later phases: load flow, single-line diagrams, N-1 contingency, short circuit and distribution.
+- **Placeholder pages** for later phases: N-1 contingency, short circuit and distribution.
 - **Light and dark themes**: a Light / Dark / System switch at the bottom of the sidebar, saved per browser. The dark theme uses a near-black navy palette (page `#0b0f14`, cards `#121821`, borders `#1f2a37`, links `#7cc4ff`) and switches the basemap to OpenFreeMap's Dark style.
 - **Shareable links**: the selected asset is kept in the URL, e.g. `#/map?asset=SS-MOR-KIDATU`.
 
@@ -26,6 +26,15 @@ The geographic twin of the transmission system, as a static frontend (no backend
 - **Inspector**: simulated flow, loading and losses for lines; voltage, angle and load for substations; dispatch for plants.
 
 Every result is labelled **Simulated**, and every modelling input that is not published is labelled **Estimated**. The full list of modelling assumptions is shown on the load flow page and in [docs/LOAD_FLOW.md](docs/LOAD_FLOW.md).
+
+## What Phase 3 adds: single-line diagrams
+
+- **Single-line page** (`#/single-line?asset=SS-DSM-KINYEREZI-1`): an SVG diagram for any grid substation, line end or major plant, generated from the model rather than drawn by hand. Pick an asset from the list, or press **Open single-line diagram** in the inspector.
+- **Substations**: one busbar per voltage level (highest at the top), one bay per Annex 21 line with isolator and breaker, generator bays for plants assumed to connect there, same-site ties, an ideal transformer between adjacent levels, and the aggregated load on the lowest level.
+- **Plants**: one equivalent unit, generator breaker, terminal bus, step-up transformer and the connection to the substation it is assumed to feed.
+- **Load flow overlay**: MW in or out of every bay, line loading coloured on the same scale as the map, bus voltage in pu and kV, transformer flow, and dead sections drawn grey and dashed.
+- **Clickable breakers**: clicking (or pressing Enter on) a line or generator breaker switches that element out of service. The load flow reruns at once, and the map, load flow page and inspector all see the same outage. Plants can also be switched from the inspector, and plant outages appear on the load flow page.
+- Every diagram is labelled **Estimated**: TANESCO does not publish busbar arrangements, transformer counts or ratings. See [docs/SINGLE_LINE.md](docs/SINGLE_LINE.md).
 
 ## Honesty rules for the data
 
@@ -81,6 +90,7 @@ src/
   features/tables         substation, line and plant tables
   features/search         asset search
   features/simulation     load flow page, loading colours, flow arrows
+  features/sld            single-line layout (pure), SVG diagram, single-line page
   sim/                    pure TS: powerflow.ts (DC + AC NR), network.ts (model build, dispatch, islands), worker.ts
   components/ui           badge, button
 tests/                    Vitest data checks
@@ -89,8 +99,8 @@ tests/                    Vitest data checks
 ## Roadmap
 
 1. **Phase 1:** data foundation and geographic twin.
-2. **Phase 2 (this release):** DC and AC load flow in a Web Worker, validated on IEEE 14-bus. Lines coloured by loading, line outage what-ifs.
-3. **Phase 3:** substation single-line diagrams.
+2. **Phase 2:** DC and AC load flow in a Web Worker, validated on IEEE 14-bus. Lines coloured by loading, line outage what-ifs.
+3. **Phase 3 (this release):** generated single-line diagrams for substations and plants, with the load flow overlaid and switchable breakers.
 4. **Phase 4:** N-1 contingency screening.
 5. **Phase 5:** short-circuit studies.
 6. **Phase 6:** distribution networks by region.
