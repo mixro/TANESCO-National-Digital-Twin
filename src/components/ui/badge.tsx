@@ -6,7 +6,7 @@ type Variant = "default" | "outline" | "verified" | "published" | "estimated" | 
 const VARIANTS: Record<Variant, string> = {
   default: "bg-slate-900 text-white border-transparent",
   outline: "bg-white text-slate-700 border-slate-300",
-  verified: "bg-emerald-600 text-white border-transparent",
+  verified: "bg-emerald-600 text-[#fff] border-transparent",
   published: "bg-sky-100 text-sky-800 border-sky-200",
   estimated: "bg-amber-100 text-amber-900 border-amber-300",
   simulated: "bg-violet-100 text-violet-800 border-violet-200",

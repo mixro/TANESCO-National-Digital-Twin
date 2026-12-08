@@ -13,6 +13,8 @@ import {
   Zap,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { useApplyTheme } from "@/state/theme";
 
 type NavItem = { to: string; label: string; icon: ReactNode; soon?: string };
 
@@ -39,6 +41,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
 ];
 
 export function Layout() {
+  useApplyTheme();
   return (
     <div className="flex h-full flex-col">
       <div role="note" className="bg-amber-100 px-4 py-1 text-center text-xs text-amber-950">
@@ -76,7 +79,8 @@ export function Layout() {
               </div>
             ))}
           </div>
-          <div className="border-t border-slate-200 px-2 py-2">
+          <div className="space-y-2 border-t border-slate-200 px-2 py-2">
+            <ThemeToggle />
             <Link
               to="/about"
               className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100"

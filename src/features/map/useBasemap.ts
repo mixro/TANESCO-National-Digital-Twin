@@ -1,26 +1,28 @@
 import { useQuery } from "@tanstack/react-query";
 import type { StyleSpecification } from "maplibre-gl";
-import { BASEMAP_STYLE } from "@/lib/grid";
+import { BASEMAP_STYLE, MAP_THEME } from "@/lib/grid";
+import type { Theme } from "@/state/theme";
 
 /** Plain background used when the public basemap cannot be reached, so the grid still draws. */
-const FALLBACK: StyleSpecification = {
+const fallback = (theme: Theme): StyleSpecification => ({
   version: 8,
   sources: {},
-  layers: [{ id: "bg", type: "background", paint: { "background-color": "#eef2f5" } }],
-};
+  layers: [{ id: "bg", type: "background", paint: { "background-color": MAP_THEME[theme].fallbackBg } }],
+});
 
 /**
  * OpenFreeMap has no SLA. Probe the style once; if it fails, fall back to a
  * blank background (labels are hidden then because there are no glyphs).
  */
-export function useBasemap() {
+export function useBasemap(theme: Theme) {
+  const url = BASEMAP_STYLE[theme];
   const q = useQuery({
-    queryKey: ["basemap", BASEMAP_STYLE],
+    queryKey: ["basemap", url],
     queryFn: async () => {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 6000);
       try {
-        const res = await fetch(BASEMAP_STYLE, { signal: ctrl.signal });
+        const res = await fetch(url, { signal: ctrl.signal });
         if (!res.ok) throw new Error(String(res.status));
         return true;
       } finally {
@@ -32,6 +34,6 @@ export function useBasemap() {
   });
   if (q.isPending) return { ready: false as const };
   return q.isSuccess
-    ? { ready: true as const, style: BASEMAP_STYLE as string | StyleSpecification, online: true }
-    : { ready: true as const, style: FALLBACK as string | StyleSpecification, online: false };
+    ? { ready: true as const, style: url as string | StyleSpecification, online: true }
+    : { ready: true as const, style: fallback(theme) as string | StyleSpecification, online: false };
 }

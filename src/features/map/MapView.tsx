@@ -4,7 +4,8 @@ import type { ExpressionSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useGeo } from "@/data/api";
 import { useUi } from "@/state/ui";
-import { FUEL_COLORS, KV_COLORS, TZ_BOUNDS } from "@/lib/grid";
+import { FUEL_COLORS, KV_COLORS, MAP_THEME, TZ_BOUNDS } from "@/lib/grid";
+import { useTheme } from "@/state/theme";
 import { useBasemap } from "./useBasemap";
 import { KV_LEVELS } from "@/schemas/assets";
 
@@ -88,7 +89,9 @@ export function MapView() {
     select(f ? String(f.properties?.id) : null);
   };
 
-  const basemap = useBasemap();
+  const theme = useTheme();
+  const c = MAP_THEME[theme];
+  const basemap = useBasemap(theme);
   const sel = selectedId ?? "";
   const vis = (on: boolean) => (on ? "visible" : "none") as "visible" | "none";
 
@@ -123,13 +126,13 @@ export function MapView() {
             id="regions-fill"
             type="fill"
             layout={{ visibility: vis(layers.regions) }}
-            paint={{ "fill-color": "#0f172a", "fill-opacity": 0.02 }}
+            paint={{ "fill-color": c.regionFill, "fill-opacity": c.regionFillOpacity }}
           />
           <Layer
             id="regions-line"
             type="line"
             layout={{ visibility: vis(layers.regions) }}
-            paint={{ "line-color": "#64748b", "line-width": 0.8, "line-dasharray": [3, 2], "line-opacity": 0.7 }}
+            paint={{ "line-color": c.regionLine, "line-width": 0.8, "line-dasharray": [3, 2], "line-opacity": 0.7 }}
           />
           {basemap.online && (
 <Layer
@@ -145,7 +148,7 @@ export function MapView() {
               "text-transform": "uppercase",
               "text-letter-spacing": 0.08,
             }}
-            paint={{ "text-color": "#94a3b8", "text-halo-color": "#fff", "text-halo-width": 1 }}
+            paint={{ "text-color": c.regionLabel, "text-halo-color": c.halo, "text-halo-width": 1 }}
           />
 )}
         </Source>
@@ -172,7 +175,7 @@ export function MapView() {
             id="lines-selected"
             type="line"
             filter={["==", ["get", "id"], sel]}
-            paint={{ "line-color": "#0f172a", "line-width": 6, "line-opacity": 0.35 }}
+            paint={{ "line-color": c.ink, "line-width": 6, "line-opacity": 0.35 }}
           />
         </Source>
       )}
@@ -184,8 +187,8 @@ export function MapView() {
             type="circle"
             paint={{
               "circle-radius": 4,
-              "circle-color": "#ffffff",
-              "circle-stroke-color": "#475569",
+              "circle-color": c.nodeFill,
+              "circle-stroke-color": c.regionLine,
               "circle-stroke-width": 1.5,
             }}
           />
@@ -200,7 +203,7 @@ export function MapView() {
             paint={{
               "circle-radius": ["interpolate", ["linear"], ["zoom"], 5, ["match", ["get", "maxKv"], 400, 6, 220, 5, 4], 10, 10],
               "circle-color": kvColor,
-              "circle-stroke-color": "#ffffff",
+              "circle-stroke-color": c.markerStroke,
               "circle-stroke-width": 1.5,
             }}
           />
@@ -218,7 +221,7 @@ export function MapView() {
               "text-anchor": "top",
               "text-optional": true,
             }}
-            paint={{ "text-color": "#1e293b", "text-halo-color": "#ffffff", "text-halo-width": 1.4 }}
+            paint={{ "text-color": c.label, "text-halo-color": c.halo, "text-halo-width": 1.4 }}
           />
 )}
         </Source>
@@ -234,7 +237,7 @@ export function MapView() {
               "circle-radius": ["interpolate", ["linear"], ["sqrt", ["coalesce", ["get", "capacityMw"], 1]], 1, 4, 46, 16],
               "circle-color": fuelColor,
               "circle-opacity": 0.75,
-              "circle-stroke-color": "#0f172a",
+              "circle-stroke-color": c.ink,
               "circle-stroke-width": 1,
               "circle-translate": [8, -8],
             }}
@@ -251,7 +254,7 @@ export function MapView() {
           <Layer
             id="selected-ring"
             type="circle"
-            paint={{ "circle-radius": 13, "circle-color": "transparent", "circle-stroke-color": "#0f172a", "circle-stroke-width": 2.5 }}
+            paint={{ "circle-radius": 13, "circle-color": "transparent", "circle-stroke-color": c.ink, "circle-stroke-width": 2.5 }}
           />
         </Source>
       )}

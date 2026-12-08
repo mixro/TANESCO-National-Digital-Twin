@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Independent research digital twin of Tanzania's transmission grid. Not an official TANESCO system." />
+    <script>
+      // Apply the saved theme before first paint to avoid a light flash.
+      try {
+        var p = JSON.parse(localStorage.getItem("tz-twin-theme") || "{}").state?.pref || "system";
+        var d = p === "dark" || (p === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        if (d) { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }
+      } catch (e) {}
+    </script>
     <title>Tanzania Grid Digital Twin (research)</title>
   </head>
   <body>

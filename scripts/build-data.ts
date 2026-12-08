@@ -75,6 +75,7 @@ const DISPLAY_NAMES: Record<string, string> = {
   NYM: "Nyumba ya Mungu",
   URAMBO: "Urambo (Uhuru)",
   KIA: "KIA",
+  JNHPP: "JNHPP",
   NCC: "NCC (City Centre)",
 };
 const titleCase = (slug: string) =>

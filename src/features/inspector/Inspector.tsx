@@ -94,7 +94,7 @@ function AssetLink({ id }: { id: string }) {
 function KvChip({ kv }: { kv: number }) {
   return (
     <span
-      className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold text-white"
+      className="inline-flex shrink-0 items-center whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-semibold text-[#fff]"
       style={{ background: KV_COLORS[kv as keyof typeof KV_COLORS] ?? KV_COLORS[0] }}
     >
       {kv} kV
