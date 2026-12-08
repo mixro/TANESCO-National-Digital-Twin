@@ -3,7 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Independent research digital twin of Tanzania's transmission grid. Not an official TANESCO system." />
+    <title>Tanzania Grid Twin: digital twin of Tanzania's national power grid</title>
+    <meta name="description" content="Independent research digital twin of Tanzania's national grid: live map, load flow, N-1, faults and protection, frequency response and a simulation lab. Readings are simulated; not an official TANESCO system." />
+    <meta name="theme-color" content="#0b0f14" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="%BASE%favicon.svg" />
+    <link rel="apple-touch-icon" href="%BASE%apple-touch-icon.png" />
+    <link rel="manifest" href="%BASE%site.webmanifest" />
+
+    <!-- Social previews (WhatsApp, Facebook, LinkedIn, X, Telegram, Slack). Image URLs are made absolute at build
+         time from SITE_URL; see "Share previews" in the README. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tanzania Grid Twin" />
+    <meta property="og:title" content="Tanzania Grid Twin: digital twin of Tanzania's national power grid" />
+    <meta property="og:description" content="Live grid map, load flow, N-1, faults and protection, frequency response and a simulation lab for Tanzania's 72 substations, 85 lines and 18 major plants. Independent research platform; readings are simulated." />
+    <meta property="og:image" content="%SITE_URL%og-image.jpg" />
+    <meta property="og:image:secure_url" content="%SITE_URL%og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Dark map of Tanzania's transmission grid with power flowing along the lines, titled Digital twin of Tanzania's national power grid." />
+    <meta property="og:locale" content="en_GB" />
+    %OG_URL%
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Tanzania Grid Twin: digital twin of Tanzania's national power grid" />
+    <meta name="twitter:description" content="Live grid map, load flow, N-1, faults and protection, frequency response and a simulation lab. Independent research platform; readings are simulated." />
+    <meta name="twitter:image" content="%SITE_URL%og-image.jpg" />
+    <meta name="twitter:image:alt" content="Dark map of Tanzania's transmission grid with power flowing along the lines." />
     <script>
       // Apply the saved theme before first paint to avoid a light flash.
       try {
@@ -12,7 +38,6 @@
         if (d) { document.documentElement.classList.add("dark"); document.documentElement.style.colorScheme = "dark"; }
       } catch (e) {}
     </script>
-    <title>Tanzania Grid Digital Twin (research)</title>
   </head>
   <body>
     <div id="root"></div>

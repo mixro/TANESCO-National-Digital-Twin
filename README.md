@@ -110,6 +110,20 @@ Details: [docs/SIMULATION_LAB.md](docs/SIMULATION_LAB.md).
 
 The in-app **Documentation** page (`/docs`, last item in the sidebar) explains every page and component, gives step-by-step guides (exploring assets, switching, load flow, N-1, faults and protection, generator trips, lab scenarios and custom events, cross-border exchange, alarms, distribution), and covers confidence labels, alarm limits, limitations, a glossary and troubleshooting.
 
+## Share previews
+
+`index.html` carries Open Graph and Twitter card tags, a description, theme colour, an SVG favicon, an Apple touch icon and a web manifest. The preview image is `public/og-image.jpg` (1200×630, under 100 KB, a dark map of the grid with the title).
+
+WhatsApp, Facebook, LinkedIn, X and Telegram only show the image when its URL is absolute, so build with the public address of the deployed site:
+
+```bash
+SITE_URL=https://your-domain.example/ npm run build
+# on a sub-path, set both:
+VITE_BASE=/TANESCO-National-Digital-Twin/ SITE_URL=https://mixro.github.io/TANESCO-National-Digital-Twin/ npm run build
+```
+
+Without `SITE_URL` the build prints a warning and the tags point to relative paths. After deploying, check a link with the Facebook Sharing Debugger (WhatsApp uses the same tags) and re-scrape after changes; WhatsApp caches previews for a while.
+
 ## Honesty rules for the data
 
 - Nothing is invented. Values come from the EWURA annexes as printed; see [DATA_SOURCES.md](DATA_SOURCES.md).
