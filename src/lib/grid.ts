@@ -33,8 +33,8 @@ export const TZ_BOUNDS: [[number, number], [number, number]] = [
 
 export const BASEMAP_STYLE = {
   light: "https://tiles.openfreemap.org/styles/positron",
-  // Fiord is OpenFreeMap's dark-blue style; it matches the app's dark theme.
-  dark: "https://tiles.openfreemap.org/styles/fiord",
+  // OpenFreeMap's near-black style; closest to the app's #0b0f14 dark palette.
+  dark: "https://tiles.openfreemap.org/styles/dark",
 } as const;
 
 /** Overlay colours that must contrast with each basemap. */
@@ -52,15 +52,15 @@ export const MAP_THEME = {
     nodeFill: "#ffffff",
   },
   dark: {
-    fallbackBg: "#0b1a36",
-    regionFill: "#8cc3ff",
-    regionFillOpacity: 0.03,
-    regionLine: "#5b77a8",
-    regionLabel: "#6f84ad",
-    halo: "#0b1a36",
-    label: "#e6eefb",
-    markerStroke: "#0b1a36",
-    ink: "#e6eefb",
-    nodeFill: "#0f1d3a",
+    fallbackBg: "#0b0f14",
+    regionFill: "#7cc4ff",
+    regionFillOpacity: 0.025,
+    regionLine: "#3a4a5c",
+    regionLabel: "#5d6b7a",
+    halo: "#0b0f14",
+    label: "#e6edf3",
+    markerStroke: "#0b0f14",
+    ink: "#e6edf3",
+    nodeFill: "#121821",
   },
 } as const;

@@ -49,9 +49,9 @@ export function Layout() {
         routes are schematic.
       </div>
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Main" className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white">
+        <nav aria-label="Main" className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white dark:bg-(--surface-sidebar)">
           <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
-            <Network className="size-6 text-sky-700" />
+            <Network className="size-6 text-sky-700 dark:text-[#22d3ee]" />
             <div>
               <p className="text-sm font-semibold leading-tight">Tanzania Grid Twin</p>
               <p className="text-[11px] text-slate-500">V1 · transmission</p>

@@ -13,7 +13,7 @@ The geographic twin of the transmission system, as a static frontend (no backend
 - **Asset inspector** (right-hand panel): capacity, peak load, loading, N-1 flag, connected lines, and where every number came from. Each value carries a confidence badge: Published, Estimated, Simulated, Verified or Unknown. Every position carries an "Approximate location" badge.
 - **Tables** for substations, lines and plants with sorting and filters. Selecting a row opens the inspector.
 - **Placeholder pages** for later phases: load flow, single-line diagrams, N-1 contingency, short circuit and distribution.
-- **Light and dark themes**: a Light / Dark / System switch at the bottom of the sidebar, saved per browser. The dark theme is dark blue and switches the basemap to OpenFreeMap's dark-blue Fiord style.
+- **Light and dark themes**: a Light / Dark / System switch at the bottom of the sidebar, saved per browser. The dark theme uses a near-black navy palette (page `#0b0f14`, cards `#121821`, borders `#1f2a37`, links `#7cc4ff`) and switches the basemap to OpenFreeMap's Dark style.
 - **Shareable links**: the selected asset is kept in the URL, e.g. `#/map?asset=SS-MOR-KIDATU`.
 
 ## Honesty rules for the data
