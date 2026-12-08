@@ -1,8 +1,10 @@
 import type { GeoFC } from "@/data/api";
 import type { SimResult } from "@/sim/network";
+import type { ContingencyResult } from "@/sim/contingency";
 
 /** Lines enriched with simulated loading, for map styling. */
-export function flowLines(lines: GeoFC, result: SimResult | null): GeoFC {
+export function flowLines(lines: GeoFC, result: SimResult | null, n1: ContingencyResult | null = null): GeoFC {
+  const outcome = new Map(n1?.cases.map((c) => [c.id, c.outcome]) ?? []);
   return {
     type: "FeatureCollection",
     features: lines.features.map((f) => {
@@ -12,6 +14,7 @@ export function flowLines(lines: GeoFC, result: SimResult | null): GeoFC {
         properties: {
           ...f.properties,
           loading: r?.energised && r.loadingPct !== null ? r.loadingPct : -1,
+          n1: outcome.get(String(f.properties.id)) ?? "none",
           state: !r ? "none" : !r.inService ? "out" : !r.energised ? "dead" : "on",
         },
       };

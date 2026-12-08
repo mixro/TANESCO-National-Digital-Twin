@@ -11,6 +11,8 @@ import { useSim } from "@/state/sim";
 import { flowArrows, flowLines } from "@/features/simulation/flowGeo";
 import { LOADING_STOPS, OUT_OF_SERVICE_COLOR } from "@/features/simulation/loading";
 import { KV_LEVELS } from "@/schemas/assets";
+import { useStudies } from "@/state/studies";
+import { OUTCOME_COLOR } from "@/features/studies/outcomes";
 
 const INTERACTIVE = ["substations", "plants", "nodes", ...KV_LEVELS.map((kv) => `lines-${kv}`), "flow-arrows"];
 
@@ -44,6 +46,13 @@ const loadingColorExpr: ExpressionSpecification = [
   ["interpolate", ["linear"], ["get", "loading"], ...LOADING_STOPS.flat()],
 ] as unknown as ExpressionSpecification;
 
+const n1ColorExpr: ExpressionSpecification = [
+  "match",
+  ["get", "n1"],
+  ...Object.entries(OUTCOME_COLOR).flat(),
+  OUT_OF_SERVICE_COLOR,
+] as unknown as ExpressionSpecification;
+
 const LINE_WIDTH: Record<number, number> = { 400: 3.2, 220: 2.4, 132: 1.8, 66: 1.2 };
 
 export function MapView() {
@@ -61,8 +70,11 @@ export function MapView() {
   const regions = useGeo("regions").data;
   const simResult = useSim((s) => s.result);
   const colourByLoading = useSim((s) => s.colourByLoading);
-  const flowOn = colourByLoading && !!simResult;
-  const linesData = useMemo(() => (lines ? flowLines(lines, simResult) : undefined), [lines, simResult]);
+  const n1 = useStudies((s) => s.n1);
+  const colourByN1 = useStudies((s) => s.colourByN1);
+  const n1On = colourByN1 && !!n1;
+  const flowOn = colourByLoading && !!simResult && !n1On;
+  const linesData = useMemo(() => (lines ? flowLines(lines, simResult, n1) : undefined), [lines, simResult, n1]);
   const arrows = useMemo(() => (lines && flowOn ? flowArrows(lines, simResult) : undefined), [lines, simResult, flowOn]);
 
   // id -> list of coordinates, for flying to the selection
@@ -181,10 +193,10 @@ export function MapView() {
               filter={["==", ["get", "kv"], kv]}
               layout={{ visibility: vis(layers[`kv${kv}`]), "line-cap": "round" }}
               paint={{
-                "line-color": flowOn ? loadingColorExpr : KV_COLORS[kv],
-                "line-width": ["interpolate", ["linear"], ["zoom"], 5, (LINE_WIDTH[kv] ?? 1) * (flowOn ? 1.3 : 1), 10, (LINE_WIDTH[kv] ?? 1) * 2.4],
+                "line-color": n1On ? n1ColorExpr : flowOn ? loadingColorExpr : KV_COLORS[kv],
+                "line-width": ["interpolate", ["linear"], ["zoom"], 5, (LINE_WIDTH[kv] ?? 1) * (flowOn || n1On ? 1.3 : 1), 10, (LINE_WIDTH[kv] ?? 1) * 2.4],
                 "line-dasharray": [4, 2],
-                "line-opacity": flowOn ? ["case", ["==", ["get", "state"], "on"], 0.95, 0.45] : 0.85,
+                "line-opacity": flowOn || n1On ? ["case", ["==", ["get", "state"], "on"], 0.95, 0.45] : 0.85,
               }}
             />
           ))}

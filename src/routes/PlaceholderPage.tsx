@@ -3,23 +3,9 @@ import { Badge } from "@/components/ui/badge";
 export type Placeholder = { title: string; phase: string; summary: string; needs: string[]; produces: string[] };
 
 export const PLACEHOLDERS: Record<string, Placeholder> = {
-  contingency: {
-    title: "N-1 contingency",
-    phase: "Phase 4",
-    summary: "Take each line and transformer out in turn, rerun the load flow and list overloads, voltage violations and islanded load.",
-    needs: ["The Phase 2 load flow (built)", "Thermal limits per branch"],
-    produces: ["Ranked contingency list", "Comparison with the N-1 flags EWURA publishes"],
-  },
-  "short-circuit": {
-    title: "Short-circuit studies",
-    phase: "Phase 5",
-    summary: "IEC 60909-style fault levels at each substation.",
-    needs: ["Generator and transformer sequence impedances", "Earthing arrangements"],
-    produces: ["Three-phase and single-phase fault levels per bus"],
-  },
   distribution: {
     title: "Distribution networks",
-    phase: "Phase 6",
+    phase: "Phase 5",
     summary: "33 kV and 11 kV feeders by region, starting with one pilot region.",
     needs: ["Feeder routes and ratings from a regional partner", "Vector tiles for larger datasets"],
     produces: ["Feeder maps per region", "Feeder loading"],

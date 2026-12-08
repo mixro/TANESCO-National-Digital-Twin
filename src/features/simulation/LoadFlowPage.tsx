@@ -13,7 +13,7 @@ import { KV_COLORS } from "@/lib/grid";
 import { cn, fmt } from "@/lib/utils";
 import { loadingColor } from "./loading";
 
-function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "bad" | "warn" | "good" }) {
+export function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "bad" | "warn" | "good" }) {
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3">
       <p className="text-xs text-slate-500">{label}</p>
@@ -32,7 +32,7 @@ function Stat({ label, value, sub, tone }: { label: string; value: ReactNode; su
   );
 }
 
-function Seg<T extends string>({ value, options, onChange }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {
+export function Seg<T extends string>({ value, options, onChange }: { value: T; options: { v: T; label: string }[]; onChange: (v: T) => void }) {
   return (
     <div className="inline-flex rounded-lg bg-slate-100 p-0.5">
       {options.map((o) => (

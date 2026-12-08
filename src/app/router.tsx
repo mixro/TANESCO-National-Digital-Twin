@@ -7,6 +7,8 @@ import { PLACEHOLDERS, PlaceholderPage } from "@/routes/PlaceholderPage";
 import { LinesTable, PlantsTable, SubstationsTable } from "@/features/tables/AssetTables";
 import { LoadFlowPage } from "@/features/simulation/LoadFlowPage";
 import { SingleLinePage } from "@/features/sld/SingleLinePage";
+import { ContingencyPage } from "@/features/studies/ContingencyPage";
+import { FaultPage } from "@/features/studies/FaultPage";
 
 const rootRoute = createRootRoute({ component: Layout });
 
@@ -72,6 +74,15 @@ const singleLineRoute = createRoute({
   component: SingleLinePage,
 });
 
+const contingencyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/contingency", component: ContingencyPage });
+
+const faultRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/short-circuit",
+  validateSearch: (s: Record<string, unknown>): { bus?: string } => (typeof s.bus === "string" && s.bus ? { bus: s.bus } : {}),
+  component: FaultPage,
+});
+
 const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: "/about", component: AboutPage });
 
 const placeholderRoutes = Object.entries(PLACEHOLDERS).map(([path, p]) =>
@@ -86,6 +97,8 @@ const routeTree = rootRoute.addChildren([
   plantsRoute,
   loadFlowRoute,
   singleLineRoute,
+  contingencyRoute,
+  faultRoute,
   aboutRoute,
   ...placeholderRoutes,
 ]);

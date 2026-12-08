@@ -135,7 +135,7 @@ export interface SimResult {
 
 // ------------------------------------------------------------------ model build
 
-type Edge = { id: string; a: number; b: number; br: Omit<PFBranch, "from" | "to">; line?: Line; lengthEstimated: boolean };
+export type Edge = { id: string; a: number; b: number; br: Omit<PFBranch, "from" | "to">; line?: Line; lengthEstimated: boolean };
 
 function haversineKm(a: [number, number], b: [number, number]) {
   const R = 6371;
@@ -167,6 +167,43 @@ function components(n: number, edges: { a: number; b: number }[]): number[] {
     c++;
   }
   return comp;
+}
+
+/** Lines and assumed ties as per-unit branches (series R, X and total charging B on BASE_MVA). */
+export function buildEdges(assets: SimAssets, ix: Map<string, number>, positions: Record<string, [number, number]> = {}): Edge[] {
+  const all: Edge[] = [];
+  for (const l of assets.lines) {
+    const a = ix.get(l.from);
+    const b = ix.get(l.to);
+    if (a === undefined || b === undefined) continue;
+    let km = l.lengthKm.value;
+    let lengthEstimated = false;
+    if (!km) {
+      const pa = positions[l.from];
+      const pb = positions[l.to];
+      km = pa && pb ? Math.max(1, haversineKm(pa, pb) * 1.2) : 20;
+      lengthEstimated = true;
+    }
+    const zb = (l.kv * l.kv) / BASE_MVA;
+    all.push({
+      id: l.id,
+      a,
+      b,
+      line: l,
+      lengthEstimated,
+      br: {
+        r: (l.params.rOhmPerKm * km) / zb,
+        x: (l.params.xOhmPerKm * km) / zb,
+        b: l.params.bUsPerKm * 1e-6 * km * zb,
+      },
+    });
+  }
+  for (const t of ASSUMED_TIES) {
+    const a = ix.get(t.a);
+    const b = ix.get(t.b);
+    if (a !== undefined && b !== undefined) all.push({ id: t.id, a, b, br: { r: 0, x: TIE_X, b: 0 }, lengthEstimated: false });
+  }
+  return all;
 }
 
 export function runSimulation(assets: SimAssets, inputs: SimInputs, positions: Record<string, [number, number]> = {}): SimResult {
@@ -202,38 +239,7 @@ export function runSimulation(assets: SimAssets, inputs: SimInputs, positions: R
   }
 
   // edges
-  const all: Edge[] = [];
-  for (const l of assets.lines) {
-    const a = ix.get(l.from);
-    const b = ix.get(l.to);
-    if (a === undefined || b === undefined) continue;
-    let km = l.lengthKm.value;
-    let lengthEstimated = false;
-    if (!km) {
-      const pa = positions[l.from];
-      const pb = positions[l.to];
-      km = pa && pb ? Math.max(1, haversineKm(pa, pb) * 1.2) : 20;
-      lengthEstimated = true;
-    }
-    const zb = (l.kv * l.kv) / BASE_MVA;
-    all.push({
-      id: l.id,
-      a,
-      b,
-      line: l,
-      lengthEstimated,
-      br: {
-        r: (l.params.rOhmPerKm * km) / zb,
-        x: (l.params.xOhmPerKm * km) / zb,
-        b: l.params.bUsPerKm * 1e-6 * km * zb,
-      },
-    });
-  }
-  for (const t of ASSUMED_TIES) {
-    const a = ix.get(t.a);
-    const b = ix.get(t.b);
-    if (a !== undefined && b !== undefined) all.push({ id: t.id, a, b, br: { r: 0, x: TIE_X, b: 0 }, lengthEstimated: false });
-  }
+  const all = buildEdges(assets, ix, positions);
   const live = all.filter((e) => !outages.has(e.id));
 
   // shunt reactors at both ends of long EHV lines (switched out with the line)

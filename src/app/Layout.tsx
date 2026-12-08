@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useApplyTheme } from "@/state/theme";
 import { useSimulationRunner } from "@/state/sim";
+import { useStudiesRunner } from "@/state/studies";
 
 type NavItem = { to: string; label: string; icon: ReactNode; soon?: string };
 
@@ -38,18 +39,22 @@ const NAV: { title: string; items: NavItem[] }[] = [
     items: [{ to: "/single-line", label: "Single-line diagrams", icon: <CircuitBoard className="size-4" /> }],
   },
   {
-    title: "Coming next",
+    title: "Phase 4 · Power-system studies",
     items: [
-      { to: "/contingency", label: "N-1 contingency", icon: <ShieldAlert className="size-4" />, soon: "Phase 4" },
-      { to: "/short-circuit", label: "Short circuit", icon: <TriangleAlert className="size-4" />, soon: "Phase 5" },
-      { to: "/distribution", label: "Distribution networks", icon: <Waypoints className="size-4" />, soon: "Phase 6" },
+      { to: "/contingency", label: "N-1 contingency", icon: <ShieldAlert className="size-4" /> },
+      { to: "/short-circuit", label: "Fault simulation", icon: <TriangleAlert className="size-4" /> },
     ],
+  },
+  {
+    title: "Coming next",
+    items: [{ to: "/distribution", label: "Distribution networks", icon: <Waypoints className="size-4" />, soon: "Phase 5" }],
   },
 ];
 
 export function Layout() {
   useApplyTheme();
   useSimulationRunner();
+  useStudiesRunner();
   return (
     <div className="flex h-full flex-col">
       <div role="note" className="bg-amber-100 px-4 py-1 text-center text-xs text-amber-950">

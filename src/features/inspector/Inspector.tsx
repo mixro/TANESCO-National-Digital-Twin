@@ -12,6 +12,8 @@ import type { Asset, GridNode, Line, Plant, Provenance, SourceRef, Substation, V
 import { ConfidenceBadge, LocationBadge } from "./ConfidenceBadge";
 import { useSim } from "@/state/sim";
 import { loadingColor } from "@/features/simulation/loading";
+import { useStudies } from "@/state/studies";
+import { OUTCOME_COLOR, OUTCOME_LABEL } from "@/features/studies/outcomes";
 
 export function Inspector() {
   const selectedId = useUi((s) => s.selectedId);
@@ -44,6 +46,7 @@ export function Inspector() {
         {asset && asset.kind !== "line" && asset.kind !== "plant" && <BusSim id={asset.id} kv={asset.kind === "substation" ? asset.voltagesKv[0] : undefined} />}
         {asset?.kind === "line" && <LineSim l={asset} />}
         {asset?.kind === "plant" && <PlantSim p={asset} />}
+        {asset && <StudiesSection id={asset.id} kind={asset.kind} />}
         {asset?.kind === "substation" && <SubstationBody s={asset} />}
         {asset?.kind === "line" && <LineBody l={asset} />}
         {asset?.kind === "plant" && <PlantBody p={asset} />}
@@ -296,6 +299,51 @@ function ProvenanceBlock({ p, extra }: { p: Provenance; extra: SourceRef[] }) {
         })}
       </ul>
     </Section>
+  );
+}
+
+function StudiesSection({ id, kind }: { id: string; kind: string }) {
+  const c = useStudies((s) => s.n1?.cases.find((x) => x.id === id));
+  const b = useStudies((s) => s.sc?.buses[id]);
+  const index = useAssetIndex();
+  const isBus = kind === "substation" || kind === "node";
+  if (!c && !(isBus && b?.hasSource)) return null;
+  return (
+    <section className="rounded-md border border-violet-200 bg-violet-100/40 p-2.5">
+      <h3 className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Studies <ConfidenceBadge level="simulated" />
+      </h3>
+      {c && (
+        <>
+          <Row label="If this trips">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block size-2.5 rounded-full" style={{ background: OUTCOME_COLOR[c.outcome] }} />
+              {OUTCOME_LABEL[c.outcome]}
+            </span>
+          </Row>
+          {c.lostLoadMw > 0.05 && <Row label="Load lost">{fmt(c.lostLoadMw, 1)} MW</Row>}
+          {c.violations[0] && (
+            <p className="text-xs text-slate-600">
+              Worst: {index.get(c.violations[0].id)?.name ?? c.violations[0].id}{" "}
+              {c.violations[0].kind === "overload" ? `${fmt(c.violations[0].value)}%` : `${fmt(c.violations[0].value, 3)} pu`}
+              {c.violations.length > 1 && ` and ${c.violations.length - 1} more`}
+            </p>
+          )}
+          <Link to="/contingency" className="mt-1 inline-block text-xs text-sky-700 hover:underline">
+            N-1 ranking →
+          </Link>
+        </>
+      )}
+      {isBus && b?.hasSource && (
+        <>
+          <Row label="Fault level">{fmt(b.skMva, 0)} MVA</Row>
+          <Row label="I″k">{b.ikKa.map((k) => `${fmt(k.ka, 1)} kA @ ${k.kv}`).join(" · ")}</Row>
+          <Link to="/short-circuit" search={{ bus: id }} className="mt-1 inline-block text-xs text-sky-700 hover:underline">
+            Simulate a fault here →
+          </Link>
+        </>
+      )}
+    </section>
   );
 }
 

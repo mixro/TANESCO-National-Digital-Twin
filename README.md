@@ -36,6 +36,15 @@ Every result is labelled **Simulated**, and every modelling input that is not pu
 - **Clickable breakers**: clicking (or pressing Enter on) a line or generator breaker switches that element out of service. The load flow reruns at once, and the map, load flow page and inspector all see the same outage. Plants can also be switched from the inspector, and plant outages appear on the load flow page.
 - Every diagram is labelled **Estimated**: TANESCO does not publish busbar arrangements, transformer counts or ratings. See [docs/SINGLE_LINE.md](docs/SINGLE_LINE.md).
 
+## What Phase 4 adds: power-system studies
+
+- **N-1 contingency** (`#/contingency`): every energised line and every running plant is taken out in turn and the full AC load flow is rerun (about 100 cases in under half a second, in a Web Worker). Cases are ranked by severity and sorted into four outcomes: load lost, AC load flow fails, new overloads or voltage violations, and secure. Problems that already exist before any outage are listed separately and only counted again if an outage makes them worse. Any case can be applied to the live load flow with one click. The screening reruns whenever the load flow inputs or outages change.
+- **Map overlay**: "Colour lines by outage impact" in the layer panel colours each line by what happens if it trips.
+- **Fault simulation** (`#/short-circuit`): IEC 60909-style three-phase fault levels (S″k, I″k per voltage level, peak i_p) at every substation. Pick a fault location to see the retained voltage across the grid, the lines carrying the most fault current, and each plant's contribution. The engine matches pandapower 3.5.6 to within 0.001 kA on a meshed test network.
+- **Inspector**: each line and plant shows what happens if it trips; each substation shows its fault level, with a link to simulate a fault there.
+
+Everything is labelled **Simulated**; machine data, limits and the severity score are **Estimated**. See [docs/CONTINGENCY.md](docs/CONTINGENCY.md) and [docs/SHORT_CIRCUIT.md](docs/SHORT_CIRCUIT.md).
+
 ## Honesty rules for the data
 
 - Nothing is invented. Values come from the EWURA annexes as printed; see [DATA_SOURCES.md](DATA_SOURCES.md).
@@ -91,19 +100,21 @@ src/
   features/search         asset search
   features/simulation     load flow page, loading colours, flow arrows
   features/sld            single-line layout (pure), SVG diagram, single-line page
-  sim/                    pure TS: powerflow.ts (DC + AC NR), network.ts (model build, dispatch, islands), worker.ts
+  features/studies        N-1 contingency and fault simulation pages
+  sim/                    pure TS: powerflow.ts (DC + AC NR), network.ts (model build, dispatch, islands), contingency.ts,
+                          shortcircuit.ts (IEC 60909-style), worker.ts and studiesWorker.ts
+scripts/validation/       pandapower script that produces the short-circuit test fixture
   components/ui           badge, button
-tests/                    Vitest data checks
+tests/                    Vitest: data, IEEE 14-bus load flow, national model, single-line layout, N-1, short circuit (pandapower fixture)
 ```
 
 ## Roadmap
 
 1. **Phase 1:** data foundation and geographic twin.
 2. **Phase 2:** DC and AC load flow in a Web Worker, validated on IEEE 14-bus. Lines coloured by loading, line outage what-ifs.
-3. **Phase 3 (this release):** generated single-line diagrams for substations and plants, with the load flow overlaid and switchable breakers.
-4. **Phase 4:** N-1 contingency screening.
-5. **Phase 5:** short-circuit studies.
-6. **Phase 6:** distribution networks by region.
+3. **Phase 3:** generated single-line diagrams for substations and plants, with the load flow overlaid and switchable breakers.
+4. **Phase 4 (this release):** N-1 contingency screening of lines and plants, and IEC 60909-style fault levels with a fault simulator.
+5. **Next:** transformers as separate elements (switchable transformer breakers, transformer N-1), single-phase faults, then distribution networks by region.
 
 A FastAPI + PostGIS backend can replace the static files later by changing `src/data/api.ts` only.
 
