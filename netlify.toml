@@ -1,0 +1,26 @@
+# Netlify deploy settings. The app is a static single-page app: every unknown path must serve index.html,
+# otherwise refreshing or opening a deep link shows Netlify's "Page not found".
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # scripts/build-data.ts runs as plain TypeScript, which needs Node 22.18 or newer.
+  NODE_VERSION = "22"
+
+# Long-cache fingerprinted bundles; keep index.html fresh so new deploys show up on refresh.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# SPA fallback. Real files (assets, data/*.json, images) are served first because this rule is not forced.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
