@@ -106,6 +106,10 @@ Details: [docs/SCADA_VIEW.md](docs/SCADA_VIEW.md).
 
 Details: [docs/SIMULATION_LAB.md](docs/SIMULATION_LAB.md).
 
+## User guide
+
+The in-app **Documentation** page (`/docs`, last item in the sidebar) explains every page and component, gives step-by-step guides (exploring assets, switching, load flow, N-1, faults and protection, generator trips, lab scenarios and custom events, cross-border exchange, alarms, distribution), and covers confidence labels, alarm limits, limitations, a glossary and troubleshooting.
+
 ## Honesty rules for the data
 
 - Nothing is invented. Values come from the EWURA annexes as printed; see [DATA_SOURCES.md](DATA_SOURCES.md).
@@ -166,6 +170,7 @@ src/
   features/dynamics       frequency response and interconnections pages
   features/scada          status bar, alarm panel and ticker, system overview page
   features/lab            simulation lab page and lab banner
+  features/docs           in-app user guide
   sim/                    pure TS: topology.ts (buses per kV, transformers, shunts), powerflow.ts (DC + AC NR), network.ts (model build, dispatch, islands), contingency.ts,
                           shortcircuit.ts (IEC 60909-style), distribution.ts (synthetic feeders, radial load flow, feeder faults),
                           distributionStats.ts (published statistics, region table), protection.ts (relays, fault clearing),

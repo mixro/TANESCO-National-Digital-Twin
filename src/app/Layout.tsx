@@ -2,6 +2,7 @@ import { Link, Outlet } from "@tanstack/react-router";
 import {
   Activity,
   AudioWaveform,
+  BookOpen,
   Globe,
   Cable,
   CircuitBoard,
@@ -59,6 +60,10 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { to: "/frequency", label: "Frequency response", icon: <AudioWaveform className="size-4" /> },
       { to: "/distribution", label: "Distribution", icon: <Waypoints className="size-4" /> },
     ],
+  },
+  {
+    title: "Help",
+    items: [{ to: "/docs", label: "Documentation", icon: <BookOpen className="size-4" /> }],
   },
 ];
 
