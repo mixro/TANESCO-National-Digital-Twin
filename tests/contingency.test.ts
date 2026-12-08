@@ -9,11 +9,14 @@ const assets = JSON.parse(readFileSync(join(__dirname, "..", "public", "data", "
 describe("N-1 contingency screening", () => {
   const res = runContingencies(assets, DEFAULT_INPUTS);
 
-  it("runs one case per energised line and per dispatched plant", () => {
+  it("runs one case per energised line, transformer and dispatched plant", () => {
     const base = runSimulation(assets, DEFAULT_INPUTS);
     const lines = assets.lines.filter((l) => base.lines[l.id]?.energised).length;
+    const trs = Object.values(base.transformers).filter((t) => t.energised).length;
     const plants = assets.plants.filter((p) => (base.plants[p.id]?.dispatchMw ?? 0) > 0).length;
-    expect(res.cases.length).toBe(lines + plants);
+    expect(trs).toBeGreaterThan(20);
+    expect(res.cases.length).toBe(lines + trs + plants);
+    expect(res.cases.filter((c) => c.kind === "transformer").length).toBe(trs);
     expect(Object.values(res.counts).reduce((a, b) => a + b, 0)).toBe(res.cases.length);
   });
 
@@ -45,6 +48,6 @@ describe("N-1 contingency screening", () => {
   });
 
   it("finishes the full scan quickly", () => {
-    expect(res.ms).toBeLessThan(5000);
+    expect(res.ms).toBeLessThan(15000);
   });
 });

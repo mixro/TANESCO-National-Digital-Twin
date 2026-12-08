@@ -404,19 +404,28 @@ function LineSim({ l }: { l: Line }) {
   );
 }
 
-function BusSim({ id, kv }: { id: string; kv?: number }) {
+function BusSim({ id }: { id: string; kv?: number }) {
   const b = useSim((s) => s.result?.buses[id]);
+  const transformers = useSim((s) => s.result?.transformers);
+  const toggle = useSim((s) => s.toggleOutage);
   if (!b) return null;
+  const mine = Object.values(transformers ?? {}).filter((t) => t.sub === id);
   return (
     <SimSection>
       {b.energised && b.vm !== null ? (
         <>
-          <Row label="Voltage">
-            <span className={b.vm < 0.9 || b.vm > 1.1 ? "text-amber-600" : ""}>
-              {fmt(b.vm, 3)} <span className="font-normal text-slate-500">pu</span>
-              {kv ? <span className="font-normal text-slate-500"> · {fmt(b.vm * kv, 1)} kV</span> : null}
-            </span>
-          </Row>
+          {b.levels.map((lv) => (
+            <Row key={lv.key} label={b.levels.length > 1 && lv.kv ? `Voltage ${lv.kv} kV` : "Voltage"}>
+              {lv.vm !== null && lv.energised ? (
+                <span className={lv.vm < 0.9 || lv.vm > 1.1 ? "text-amber-600" : ""}>
+                  {fmt(lv.vm, 3)} <span className="font-normal text-slate-500">pu</span>
+                  {lv.kv ? <span className="font-normal text-slate-500"> · {fmt(lv.vm * lv.kv, 1)} kV</span> : null}
+                </span>
+              ) : (
+                <span className="font-normal text-slate-500">de-energised</span>
+              )}
+            </Row>
+          ))}
           <Row label="Angle">{fmt(b.vaDeg, 2)}°</Row>
           <Row label="Load">
             {fmt(b.loadMw, 1)} <span className="font-normal text-slate-500">MW</span>
@@ -425,6 +434,32 @@ function BusSim({ id, kv }: { id: string; kv?: number }) {
             <Row label="Generation">
               {fmt(b.genMw, 1)} <span className="font-normal text-slate-500">MW</span>
             </Row>
+          )}
+          {mine.length > 0 && (
+            <div className="mt-2 border-t border-violet-200 pt-2">
+              <p className="mb-1 text-xs font-medium text-slate-500">
+                Transformers <ConfidenceBadge level="estimated" />
+              </p>
+              <ul className="space-y-1">
+                {mine.map((t) => (
+                  <li key={t.id} className="flex items-center gap-2 text-xs">
+                    <span className="min-w-0 flex-1 truncate" title={t.name}>
+                      T{t.unit} {t.hvKv}/{t.lvKv} kV · {fmt(t.ratingMva, 0)} MVA
+                    </span>
+                    {t.loadingPct !== null ? (
+                      <span className="font-mono" style={{ color: loadingColor(t.loadingPct) }}>
+                        {fmt(t.loadingPct)}%
+                      </span>
+                    ) : (
+                      <span className="text-slate-400">{t.inService ? "dead" : "out"}</span>
+                    )}
+                    <button className="text-sky-700 hover:underline" onClick={() => toggle(t.id)}>
+                      {t.inService ? "Trip" : "Restore"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </>
       ) : (

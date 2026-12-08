@@ -9,7 +9,8 @@
  * inputs. Validated against pandapower on a test network (tests/shortcircuit.test.ts).
  */
 import type { Plant } from "@/schemas/assets";
-import { BASE_MVA, buildEdges, type SimAssets, type SimInputs } from "./network";
+import type { SimAssets, SimInputs } from "./network";
+import { BASE_MVA, buildTopology, type Topology } from "./topology";
 
 export const C_MAX = 1.1;
 const COS_PHI_G = 0.85;
@@ -23,7 +24,7 @@ export const SC_ASSUMPTIONS: string[] = [
   `Each plant is one generator plus one unit transformer. Rated power = capacity / ${COS_PHI_G}. Subtransient reactance X''d = ${XDSS.Hydro} pu for hydro and ${XDSS.Gas} pu for gas or diesel (typical values; machine data is not published).`,
   "R''G = 0.05·X''d for units of 100 MVA or more and 0.07·X''d below, as in IEC 60909-0.",
   `Unit transformer uk = ${XT_UNIT * 100}% and uR = ${RT_UNIT * 100}% on the generator rating; power-station-unit correction K_S = c / (1 + |X''d − xT|·sin φ).`,
-  "Substation transformers are ideal (no impedance), so fault levels at the lower voltage of a substation are overstated. Fault currents in kA are given at every voltage level of a substation from the same MVA.",
+  "Substation transformers use the same Estimated ratings and impedances as the load flow (two units per level pair, taps at nominal), so each voltage level of a substation has its own fault level.",
   "No infeed from Kenya, Zambia, Uganda or Rwanda interconnectors is modelled.",
   "Peak current i_p uses κ from the R/X ratio at the fault (IEC method B: 1.15·κ, at most 2.0).",
 ];
@@ -35,6 +36,7 @@ export interface ScBranch {
   r: number;
   x: number;
   kv: number | null;
+  kind?: "line" | "tie" | "transformer";
 }
 
 export interface ScSource {
@@ -47,6 +49,8 @@ export interface ScSource {
 
 export interface ScNetwork {
   busIds: string[];
+  /** Asset (substation or node) of each bus; absent = each bus is its own asset. */
+  assetOf?: string[];
   /** Voltage levels at each bus, highest first (kV). */
   busKv: number[][];
   branches: ScBranch[];
@@ -63,6 +67,8 @@ export interface ScBusResult {
   kappa: number;
   /** Peak current at the highest voltage level. */
   ipKa: number;
+  /** Per voltage level (aggregated results only). */
+  levels?: { kv: number; key: string; skMva: number; ka: number; ipKa: number }[];
 }
 
 export interface ScResult {
@@ -70,7 +76,10 @@ export interface ScResult {
   network: ScNetwork;
   zre: number[];
   zim: number[];
+  /** Per substation or node; S″k, R/X and i_p are for the highest voltage level, I″k for every level. */
   buses: Record<string, ScBusResult>;
+  /** Per bus (`<asset>@<kV>`). */
+  levelBuses: Record<string, ScBusResult>;
   maxSk: { id: string; mva: number } | null;
   ms: number;
 }
@@ -182,7 +191,7 @@ export function kappaB(rx: number): number {
 }
 
 /** Fault levels at every bus from a ready network (used directly by the validation tests). */
-export function faultLevels(net: ScNetwork, c = C_MAX): Omit<ScResult, "ms" | "maxSk"> {
+export function faultLevels(net: ScNetwork, c = C_MAX): Omit<ScResult, "ms" | "maxSk" | "levelBuses"> {
   const { re, im } = zbus(net);
   const n = net.busIds.length;
   const buses: Record<string, ScBusResult> = {};
@@ -217,57 +226,80 @@ export function plantSource(p: Plant, bus: number): ScSource | null {
   return { id: p.id, bus, r: (rg + RT_UNIT) * k, x: (xd + XT_UNIT) * k };
 }
 
-export function buildScNetwork(assets: SimAssets, inputs: Pick<SimInputs, "outages" | "plantOutages">, positions: Record<string, [number, number]> = {}): ScNetwork {
-  const busIds = [...assets.substations.map((s) => s.id), ...assets.nodes.map((n) => n.id)];
-  const ix = new Map(busIds.map((id, i) => [id, i]));
+export function buildScNetwork(
+  assets: SimAssets,
+  inputs: Pick<SimInputs, "outages" | "plantOutages">,
+  positions: Record<string, [number, number]> = {},
+  topology?: Topology,
+): ScNetwork {
+  const topo = topology ?? buildTopology(assets, positions);
   const out = new Set(inputs.outages);
-  const edges = buildEdges(assets, ix, positions).filter((e) => !out.has(e.id));
-  const kvSets = busIds.map(() => new Set<number>());
-  for (const s of assets.substations) for (const kv of s.voltagesKv) kvSets[ix.get(s.id) as number]?.add(kv);
-  for (const l of assets.lines) {
-    kvSets[ix.get(l.from) ?? -1]?.add(l.kv);
-    kvSets[ix.get(l.to) ?? -1]?.add(l.kv);
-  }
+  const edges = topo.edges.filter((e) => !out.has(e.id));
   const plantOut = new Set(inputs.plantOutages);
   const sources: ScSource[] = [];
   for (const p of assets.plants) {
-    if (plantOut.has(p.id) || !p.connectsTo || !ix.has(p.connectsTo)) continue;
-    const s = plantSource(p, ix.get(p.connectsTo) as number);
+    if (plantOut.has(p.id) || !p.connectsTo) continue;
+    const bus = topo.topBus(p.connectsTo);
+    const s = bus === undefined ? null : plantSource(p, bus);
     if (s) sources.push(s);
   }
   return {
-    busIds,
-    busKv: kvSets.map((s) => [...s].sort((a, b) => b - a)),
-    branches: edges.map((e) => ({ id: e.id, a: e.a, b: e.b, r: e.br.r, x: e.br.x, kv: e.line?.kv ?? null })),
+    busIds: topo.busKeys,
+    assetOf: topo.subOf,
+    busKv: topo.kvOf.map((kv) => (kv ? [kv] : [])),
+    branches: edges.map((e) => ({ id: e.id, a: e.a, b: e.b, r: e.br.r, x: e.br.x, kv: e.line?.kv ?? null, kind: e.kind })),
     sources,
   };
 }
 
-export function runShortCircuit(assets: SimAssets, inputs: Pick<SimInputs, "outages" | "plantOutages">, positions: Record<string, [number, number]> = {}): ScResult {
+export function runShortCircuit(
+  assets: SimAssets,
+  inputs: Pick<SimInputs, "outages" | "plantOutages">,
+  positions: Record<string, [number, number]> = {},
+  topology?: Topology,
+): ScResult {
   const t0 = performance.now();
-  const base = faultLevels(buildScNetwork(assets, inputs, positions));
+  const net = buildScNetwork(assets, inputs, positions, topology);
+  const base = faultLevels(net);
+  const levelBuses = base.buses;
+  const buses: Record<string, ScBusResult> = {};
+  net.busIds.forEach((key, i) => {
+    const id = net.assetOf?.[i] ?? key;
+    const lb = levelBuses[key] as ScBusResult;
+    const kv = net.busKv[i]?.[0];
+    const b = (buses[id] ??= { ...lb, id, ikKa: [], levels: [] });
+    if (kv) {
+      b.ikKa.push({ kv, ka: lb.ikKa[0]?.ka ?? 0 });
+      b.levels?.push({ kv, key, skMva: lb.skMva, ka: lb.ikKa[0]?.ka ?? 0, ipKa: lb.ipKa });
+    }
+    b.hasSource ||= lb.hasSource;
+  });
   let maxSk: ScResult["maxSk"] = null;
-  for (const b of Object.values(base.buses)) if (b.hasSource && (!maxSk || b.skMva > maxSk.mva)) maxSk = { id: b.id, mva: b.skMva };
-  return { ...base, maxSk, ms: performance.now() - t0 };
+  for (const b of Object.values(buses)) if (b.hasSource && (!maxSk || b.skMva > maxSk.mva)) maxSk = { id: b.id, mva: b.skMva };
+  return { ...base, buses, levelBuses, maxSk, ms: performance.now() - t0 };
 }
 
 // ------------------------------------------------------------------ one fault in detail
 
 export interface FaultStudy {
   busId: string;
+  kv: number | null;
   ikPu: number;
   /** Retained voltage during the fault, pu (pre-fault 1.0 pu everywhere). */
   voltages: { id: string; vm: number }[];
   /** Fault current carried by each branch, flowing from `from` towards `to`. */
-  branches: { id: string; from: string; to: string; ka: number; kv: number | null }[];
+  branches: { id: string; from: string; to: string; fromKv: number | null; toKv: number | null; ka: number; kv: number | null; kind: string }[];
   /** Current from each plant, in kA at the bus it connects to (highest kV). */
   sources: { id: string; busId: string; ka: number; mva: number }[];
 }
 
-export function faultAt(sc: Pick<ScResult, "c" | "network" | "zre" | "zim">, busId: string): FaultStudy | null {
+/** Fault at an asset (its highest level, or the level given) or at a bus key. */
+export function faultAt(sc: Pick<ScResult, "c" | "network" | "zre" | "zim">, busId: string, kv?: number): FaultStudy | null {
   const net = sc.network;
   const n = net.busIds.length;
-  const k = net.busIds.indexOf(busId);
+  const asset = (i: number) => net.assetOf?.[i] ?? (net.busIds[i] as string);
+  let k = net.busIds.indexOf(busId);
+  if (k < 0) k = net.busIds.findIndex((_, i) => asset(i) === busId && (kv === undefined || net.busKv[i]?.[0] === kv));
   if (k < 0) return null;
   const zkr = sc.zre[k * n + k] as number;
   const zki = sc.zim[k * n + k] as number;
@@ -284,11 +316,15 @@ export function faultAt(sc: Pick<ScResult, "c" | "network" | "zre" | "zim">, bus
     dvi[i] = -(zr * ifi + zi * ifr);
   }
   const live = (i: number) => Number.isFinite(sc.zre[i * n + k] as number);
-  const voltages = net.busIds
-    // retained voltage with a 1.0 pu pre-fault voltage, i.e. ΔV scaled back by 1/c
-    .map((id, i) => ({ id, vm: Math.hypot(1 + (dvr[i] as number) / sc.c, (dvi[i] as number) / sc.c), i }))
-    .filter((v) => live(v.i))
-    .map(({ id, vm }) => ({ id, vm: v0(vm) }));
+  // retained voltage with a 1.0 pu pre-fault voltage, i.e. ΔV scaled back by 1/c; lowest level of each asset
+  const vByAsset = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    if (!live(i)) continue;
+    const v = v0(Math.hypot(1 + (dvr[i] as number) / sc.c, (dvi[i] as number) / sc.c));
+    const id = asset(i);
+    vByAsset.set(id, Math.min(v, vByAsset.get(id) ?? Infinity));
+  }
+  const voltages = [...vByAsset].map(([id, vm]) => ({ id, vm }));
   const kvAt = (i: number) => net.busKv[i]?.[0] ?? null;
   const toKa = (pu: number, kv: number | null) => (kv ? (pu * BASE_MVA) / (Math.sqrt(3) * kv) : 0);
   const branches: FaultStudy["branches"] = [];
@@ -303,10 +339,13 @@ export function faultAt(sc: Pick<ScResult, "c" | "network" | "zre" | "zim">, bus
     const forward = fr * ifr + fi * ifi >= 0; // aligned with the fault current: flows a -> b
     branches.push({
       id: br.id,
-      from: net.busIds[forward ? br.a : br.b] as string,
-      to: net.busIds[forward ? br.b : br.a] as string,
-      ka: toKa(mag, br.kv ?? kvAt(br.a)),
+      from: asset(forward ? br.a : br.b),
+      to: asset(forward ? br.b : br.a),
+      fromKv: kvAt(forward ? br.a : br.b),
+      toKv: kvAt(forward ? br.b : br.a),
+      ka: toKa(mag, br.kv ?? kvAt(forward ? br.b : br.a)),
       kv: br.kv,
+      kind: br.kind ?? "line",
     });
   }
   branches.sort((a, b) => b.ka - a.ka);
@@ -316,10 +355,10 @@ export function faultAt(sc: Pick<ScResult, "c" | "network" | "zre" | "zim">, bus
       // current out of the source into its bus: −ΔV_bus / z_s
       const [ir, ii] = cdiv(-(dvr[s.bus] as number), -(dvi[s.bus] as number), s.r, s.x);
       const mag = Math.hypot(ir, ii);
-      return { id: s.id, busId: net.busIds[s.bus] as string, ka: toKa(mag, kvAt(s.bus)), mva: mag * BASE_MVA };
+      return { id: s.id, busId: asset(s.bus), ka: toKa(mag, kvAt(s.bus)), mva: mag * BASE_MVA };
     })
     .sort((a, b) => b.mva - a.mva);
-  return { busId, ikPu: Math.hypot(ifr, ifi), voltages, branches, sources };
+  return { busId: asset(k), kv: kvAt(k), ikPu: Math.hypot(ifr, ifi), voltages, branches, sources };
 }
 
 const v0 = (x: number) => Math.max(0, x);

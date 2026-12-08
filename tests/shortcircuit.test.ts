@@ -78,6 +78,11 @@ describe("short-circuit engine", () => {
     expect(sc.maxSk?.mva).toBeGreaterThan(1000);
     expect(sc.maxSk?.mva).toBeLessThan(40000);
     for (const b of fed) expect(b.skMva).toBeGreaterThan(10);
+    // transformer impedance makes each level of a multi-voltage substation its own fault level
+    const ch = sc.buses["SS-PWA-CHALINZE-400"];
+    expect(ch?.levels?.map((l) => l.kv)).toEqual([400, 220, 132]);
+    const mva = ch?.levels?.map((l) => l.skMva) ?? [];
+    expect(new Set(mva.map((x) => Math.round(x))).size).toBe(3);
     // switching out every plant leaves no source
     const none = runShortCircuit(assets, { outages: [], plantOutages: assets.plants.map((p) => p.id) });
     expect(Object.values(none.buses).every((b) => !b.hasSource)).toBe(true);

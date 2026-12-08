@@ -18,7 +18,7 @@ The geographic twin of the transmission system, as a static frontend (no backend
 
 ## What Phase 2 adds: load flow
 
-- **Network model** built in the browser from the same data: one bus per substation, the 85 lines with Estimated per-km impedances, published substation peak loads, and the major plants as generators.
+- **Network model** built in the browser from the same data: one bus per substation (one per voltage level since Phase 5), the 85 lines with Estimated per-km impedances, published substation peak loads, and the major plants as generators.
 - **Solver** in plain TypeScript, running in a Web Worker: DC power flow and full AC Newton-Raphson (polar, dense Jacobian). It is checked against the IEEE 14-bus case: voltages within 0.0015 pu and angles within 0.02° of the published MATPOWER solution (`tests/powerflow.test.ts`).
 - **Load flow page** (`#/load-flow`) with demand scenarios (system peak, daytime, night minimum, stress), a demand slider, AC/DC switch, power factor and generator voltage. It shows load, generation, losses, highest loading, overloaded lines, the voltage range and unserved load, with tables of line flows, bus voltages and plant dispatch.
 - **Line outages**: untick a line on the page, or use "Take out of service" in the inspector. The case reruns at once, islands are detected, and load cut off from generation is reported as unserved.
@@ -30,7 +30,7 @@ Every result is labelled **Simulated**, and every modelling input that is not pu
 ## What Phase 3 adds: single-line diagrams
 
 - **Single-line page** (`#/single-line?asset=SS-DSM-KINYEREZI-1`): an SVG diagram for any grid substation, line end or major plant, generated from the model rather than drawn by hand. Pick an asset from the list, or press **Open single-line diagram** in the inspector.
-- **Substations**: one busbar per voltage level (highest at the top), one bay per Annex 21 line with isolator and breaker, generator bays for plants assumed to connect there, same-site ties, an ideal transformer between adjacent levels, and the aggregated load on the lowest level.
+- **Substations**: one busbar per voltage level (highest at the top), one bay per Annex 21 line with isolator and breaker, generator bays for plants assumed to connect there, same-site ties, transformer units between adjacent levels, shunt reactors and capacitor banks, and the aggregated load on the lowest level.
 - **Plants**: one equivalent unit, generator breaker, terminal bus, step-up transformer and the connection to the substation it is assumed to feed.
 - **Load flow overlay**: MW in or out of every bay, line loading coloured on the same scale as the map, bus voltage in pu and kV, transformer flow, and dead sections drawn grey and dashed.
 - **Clickable breakers**: clicking (or pressing Enter on) a line or generator breaker switches that element out of service. The load flow reruns at once, and the map, load flow page and inspector all see the same outage. Plants can also be switched from the inspector, and plant outages appear on the load flow page.
@@ -44,6 +44,16 @@ Every result is labelled **Simulated**, and every modelling input that is not pu
 - **Inspector**: each line and plant shows what happens if it trips; each substation shows its fault level, with a link to simulate a fault there.
 
 Everything is labelled **Simulated**; machine data, limits and the severity score are **Estimated**. See [docs/CONTINGENCY.md](docs/CONTINGENCY.md) and [docs/SHORT_CIRCUIT.md](docs/SHORT_CIRCUIT.md).
+
+## What Phase 5 adds: transformers and reactive compensation
+
+- **One bus per voltage level**: multi-voltage substations are split, and each pair of levels is joined by two **Estimated** transformer units (rated from the published installed MVA or a typical size, with typical impedance). Units feeding 132 and 66 kV have on-load tap changers with blocking.
+- **Shunt elements**: switchable line reactors on long 220/400 kV lines and a capacitor bank at every load bus, all **Estimated**, switched from the operating point when "Automatic voltage control" is on.
+- **Switchable everywhere**: transformer and shunt breakers can be opened on the single-line diagrams, in the new Transformers and Compensation tabs of the load flow page, and from the inspector.
+- **N-1** now screens every transformer unit too (135 cases).
+- **Loading**: transformer loading and taps appear in the inspector, the load flow tables and the diagrams. Fault levels now differ by voltage level.
+
+Details and caveats: [docs/TRANSFORMERS.md](docs/TRANSFORMERS.md).
 
 ## Honesty rules for the data
 
@@ -101,7 +111,7 @@ src/
   features/simulation     load flow page, loading colours, flow arrows
   features/sld            single-line layout (pure), SVG diagram, single-line page
   features/studies        N-1 contingency and fault simulation pages
-  sim/                    pure TS: powerflow.ts (DC + AC NR), network.ts (model build, dispatch, islands), contingency.ts,
+  sim/                    pure TS: topology.ts (buses per kV, transformers, shunts), powerflow.ts (DC + AC NR), network.ts (model build, dispatch, islands), contingency.ts,
                           shortcircuit.ts (IEC 60909-style), worker.ts and studiesWorker.ts
 scripts/validation/       pandapower script that produces the short-circuit test fixture
   components/ui           badge, button
@@ -113,8 +123,9 @@ tests/                    Vitest: data, IEEE 14-bus load flow, national model, s
 1. **Phase 1:** data foundation and geographic twin.
 2. **Phase 2:** DC and AC load flow in a Web Worker, validated on IEEE 14-bus. Lines coloured by loading, line outage what-ifs.
 3. **Phase 3:** generated single-line diagrams for substations and plants, with the load flow overlaid and switchable breakers.
-4. **Phase 4 (this release):** N-1 contingency screening of lines and plants, and IEC 60909-style fault levels with a fault simulator.
-5. **Next:** transformers as separate elements (switchable transformer breakers, transformer N-1), single-phase faults, then distribution networks by region.
+4. **Phase 4:** N-1 contingency screening of lines and plants, and IEC 60909-style fault levels with a fault simulator.
+5. **Phase 5 (this release):** one bus per voltage level, Estimated transformers with tap changers, capacitor banks and switchable line reactors.
+6. **Next:** single-phase faults, generator reactive limits, then distribution networks by region.
 
 A FastAPI + PostGIS backend can replace the static files later by changing `src/data/api.ts` only.
 

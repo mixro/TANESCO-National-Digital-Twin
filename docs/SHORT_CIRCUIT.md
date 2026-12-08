@@ -28,7 +28,7 @@ Code: `src/sim/shortcircuit.ts`. Page: `#/short-circuit?bus=<id>`. Tests: `tests
 | Unit transformer | uk = 12%, uR = 0.4% on the generator rating |
 | Interconnectors | no infeed from Kenya, Zambia, Uganda or Rwanda |
 
-Substation transformers are ideal, so fault levels at lower voltages are overstated. The MVA is the same at each level of a substation; only the kA differs.
+Substation transformers use the Estimated ratings and impedances from TRANSFORMERS.md (taps at nominal), so each voltage level of a substation has its own fault level.
 
 ## Validation
 
@@ -39,6 +39,6 @@ The tests also check a hand calculation on a two-bus radial case, and that the b
 ## Not modelled yet
 
 - Single-phase, two-phase and two-phase-to-earth faults. These need zero-sequence data and earthing arrangements, which are not published.
-- Transformer impedances and tap positions.
+- Real transformer impedances and tap positions.
 - The decay of the DC and AC components, and breaking currents I_b.
 - Comparison with switchgear ratings, which are not published.

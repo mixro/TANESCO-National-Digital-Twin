@@ -7,7 +7,8 @@
  * base case by more than the margins below, so existing problems (for example a
  * line already overloaded before any outage) do not mark every case as failing.
  */
-import { runSimulation, type SimAssets, type SimInputs, type SimResult } from "./network";
+import { runSimulation, voltageStart, type SimAssets, type SimInputs, type SimResult } from "./network";
+import { buildTopology } from "./topology";
 
 export const N1_LIMITS = { thermalPct: 100, vMin: 0.9, vMax: 1.1, worsenPct: 2, worsenPu: 0.01, unservedMw: 1 };
 
@@ -15,7 +16,10 @@ export type Outcome = "secure" | "violations" | "loss-of-load" | "not-converged"
 
 export interface Violation {
   kind: "overload" | "low-voltage" | "high-voltage";
+  /** Line, transformer, or substation/node (for voltages). */
   id: string;
+  /** Voltage level, for voltage violations. */
+  kv?: number | null;
   /** Loading % or voltage pu after the outage. */
   value: number;
   /** Same quantity in the base case (null = not energised / not present). */
@@ -25,7 +29,7 @@ export interface Violation {
 export interface ContingencyCase {
   /** The element switched out. */
   id: string;
-  kind: "line" | "plant";
+  kind: "line" | "plant" | "transformer";
   outcome: Outcome;
   converged: boolean;
   methodUsed: "ac" | "dc";
@@ -50,28 +54,32 @@ export interface ContingencyResult {
   ms: number;
 }
 
-export const inputsKey = (i: SimInputs) => JSON.stringify([i.method, i.demandPct, i.powerFactor, i.genVoltage, [...i.outages].sort(), [...i.plantOutages].sort()]);
+export const inputsKey = (i: SimInputs) =>
+  JSON.stringify([i.method, i.demandPct, i.powerFactor, i.genVoltage, i.autoControl, [...i.outages].sort(), [...i.plantOutages].sort()]);
 
 function violationsOf(r: SimResult): Violation[] {
   const v: Violation[] = [];
   for (const l of Object.values(r.lines))
     if (l.energised && l.loadingPct !== null && l.loadingPct > N1_LIMITS.thermalPct) v.push({ kind: "overload", id: l.id, value: l.loadingPct, base: null });
+  for (const t of Object.values(r.transformers))
+    if (t.energised && t.loadingPct !== null && t.loadingPct > N1_LIMITS.thermalPct) v.push({ kind: "overload", id: t.id, value: t.loadingPct, base: null });
   if (r.methodUsed === "ac")
-    for (const b of Object.values(r.buses)) {
-      if (!b.energised || b.vm === null) continue;
-      if (b.vm < N1_LIMITS.vMin) v.push({ kind: "low-voltage", id: b.id, value: b.vm, base: null });
-      else if (b.vm > N1_LIMITS.vMax) v.push({ kind: "high-voltage", id: b.id, value: b.vm, base: null });
-    }
+    for (const b of Object.values(r.buses))
+      for (const lv of b.levels) {
+        if (!lv.energised || lv.vm === null) continue;
+        if (lv.vm < N1_LIMITS.vMin) v.push({ kind: "low-voltage", id: b.id, kv: lv.kv, value: lv.vm, base: null });
+        else if (lv.vm > N1_LIMITS.vMax) v.push({ kind: "high-voltage", id: b.id, kv: lv.kv, value: lv.vm, base: null });
+      }
   return v;
 }
 
 function baseValue(base: SimResult, v: Violation): number | null {
   if (v.kind === "overload") {
-    const l = base.lines[v.id];
+    const l = base.lines[v.id] ?? base.transformers[v.id];
     return l?.energised ? l.loadingPct : null;
   }
-  const b = base.buses[v.id];
-  return b?.energised ? b.vm : null;
+  const lv = base.buses[v.id]?.levels.find((x) => x.kv === v.kv);
+  return lv?.energised ? lv.vm : null;
 }
 
 function isNew(v: Violation): boolean {
@@ -97,22 +105,29 @@ export function runContingencies(
   assets: SimAssets,
   inputs: SimInputs,
   positions: Record<string, [number, number]> = {},
-  base: SimResult = runSimulation(assets, inputs, positions),
+  base?: SimResult,
 ): ContingencyResult {
   const t0 = performance.now();
-  const baseViolations = violationsOf(base).map((v) => ({ ...v, base: v.value }));
+  const topology = buildTopology(assets, positions);
+  base ??= runSimulation(assets, inputs, positions, { topology });
+  const baseViolations = violationsOf(base as SimResult).map((v) => ({ ...v, base: v.value }));
   const baseLost = base.totals.unservedMw;
+  const start = voltageStart(base);
 
-  const elements: { id: string; kind: "line" | "plant" }[] = [
+  const elements: { id: string; kind: "line" | "plant" | "transformer" }[] = [
     ...assets.lines.filter((l) => base.lines[l.id]?.energised).map((l) => ({ id: l.id, kind: "line" as const })),
+    ...Object.values(base.transformers)
+      .filter((t) => t.energised)
+      .map((t) => ({ id: t.id, kind: "transformer" as const })),
     ...assets.plants.filter((p) => (base.plants[p.id]?.dispatchMw ?? 0) > 0).map((p) => ({ id: p.id, kind: "plant" as const })),
   ];
 
   const cases: ContingencyCase[] = elements.map(({ id, kind }) => {
     const r = runSimulation(
       assets,
-      kind === "line" ? { ...inputs, outages: [...inputs.outages, id] } : { ...inputs, plantOutages: [...inputs.plantOutages, id] },
+      kind === "plant" ? { ...inputs, plantOutages: [...inputs.plantOutages, id] } : { ...inputs, outages: [...inputs.outages, id] },
       positions,
+      { topology, control: base.control, start },
     );
     const converged = r.converged && r.methodUsed === inputs.method;
     const violations = violationsOf(r)

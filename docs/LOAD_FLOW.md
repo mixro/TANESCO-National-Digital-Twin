@@ -28,14 +28,15 @@ A 3-bus hand-solved case checks the DC solver exactly. `tests/network.test.ts` c
 
 | Element | How it is built | Confidence |
 | --- | --- | --- |
-| Buses | One per substation (Annex 22) and per other line endpoint. Voltage levels within a substation are joined by ideal transformers. | Estimated |
+| Buses | One per voltage level of each substation (Annex 22) and of each other line endpoint (`<id>@<kV>`, built in `src/sim/topology.ts`). | Levels from Annex 21 |
+| Transformers | Two parallel units between adjacent levels, rated from the published installed MVA or a typical size, with typical impedance and on-load tap changers. See [TRANSFORMERS.md](TRANSFORMERS.md). | Estimated |
 | Lines | Published route length × typical per-km R, X and B for the voltage level. Base 100 MVA, own kV base. | Length published, impedances estimated |
 | Line rating | Annex 21 "Capacity (MW)", compared with MVA flow | Published |
-| Loads | Published substation peak load (MVA) × demand level × power factor | Peak published, scaling estimated |
+| Loads | Published substation peak load (MVA) × demand level × power factor (default 0.95), on the lowest voltage level | Peak published, scaling estimated |
 | Generators | Plants from Annex 20 at their assumed connection substation. Dispatch is proportional to installed capacity within each island. The largest plant in each island is the slack. | Capacity published, dispatch estimated |
-| Voltage control | Plants of 50 MW or more hold the generator voltage setpoint (default 1.02 pu) with unlimited reactive power. Smaller plants run at unity power factor. | Estimated |
-| Shunt reactors | 400 kV lines over 100 km compensate 90% of their charging, and 220 kV lines 70%, split between both ends | Estimated |
-| Same-site ties | Ubungo 220/132 kV and Kinyerezi I/II are joined by a stiff tie | Estimated |
+| Voltage control | Plants of 50 MW or more hold the generator voltage setpoint (default 1.05 pu, typical for heavily loaded hydro) with unlimited reactive power. Smaller plants run at unity power factor. Tap changers and shunt switching act automatically unless switched off. | Estimated |
+| Shunt reactors and capacitor banks | Switchable line reactors at both ends of 220 and 400 kV lines over 100 km; a capacitor bank at every load bus. See [TRANSFORMERS.md](TRANSFORMERS.md). | Estimated |
+| Same-site links | Ubungo 220 kV and 132 kV yards are joined by two 220/132 kV transformers; Kinyerezi I and II by a stiff tie | Estimated |
 
 ### Demand scenarios
 

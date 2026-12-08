@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Loader2, Zap } from "lucide-react";
-import { useAssetIndex } from "@/data";
+import { useNameOf } from "@/data";
 import { Inspector } from "@/features/inspector/Inspector";
 import { ConfidenceBadge } from "@/features/inspector/ConfidenceBadge";
 import { Stat } from "@/features/simulation/LoadFlowPage";
@@ -22,10 +22,9 @@ export function FaultPage() {
   const navigate = useNavigate({ from: "/short-circuit" });
   const { sc, scStatus, error } = useStudies();
   const outCount = useSim((s) => s.inputs.outages.length + s.inputs.plantOutages.length);
-  const index = useAssetIndex();
   const select = useUi((s) => s.select);
   const selectedId = useUi((s) => s.selectedId);
-  const nameOf = (id: string) => index.get(id)?.name ?? id;
+  const nameOf = useNameOf();
   const [kv, setKv] = useState("");
 
   const rows = useMemo(
@@ -130,11 +129,13 @@ export function FaultPage() {
                       {study.branches.slice(0, 10).map((b) => (
                         <tr key={b.id} className="border-t border-slate-100">
                           <td className="py-1">
-                            <button className="text-left hover:underline" onClick={() => select(b.id)}>
-                              {nameOf(b.from)} → {nameOf(b.to)}
+                            <button className="text-left hover:underline" onClick={() => select(b.kind === "transformer" ? b.from : b.id)}>
+                              {b.kind === "transformer" ? `${nameOf(b.id)}` : `${nameOf(b.from)} → ${nameOf(b.to)}`}
                             </button>
                           </td>
-                          <td className="py-1 text-slate-500">{b.kv ? `${b.kv} kV` : "tie"}</td>
+                          <td className="py-1 text-slate-500">
+                            {b.kind === "transformer" ? `${b.fromKv}→${b.toKv} kV` : b.kv ? `${b.kv} kV` : "tie"}
+                          </td>
                           <td className="py-1 text-right font-mono">{fmt(b.ka, 2)} kA</td>
                         </tr>
                       ))}

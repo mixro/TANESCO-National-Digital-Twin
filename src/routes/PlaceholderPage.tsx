@@ -5,7 +5,7 @@ export type Placeholder = { title: string; phase: string; summary: string; needs
 export const PLACEHOLDERS: Record<string, Placeholder> = {
   distribution: {
     title: "Distribution networks",
-    phase: "Phase 5",
+    phase: "Later phase",
     summary: "33 kV and 11 kV feeders by region, starting with one pilot region.",
     needs: ["Feeder routes and ratings from a regional partner", "Vector tiles for larger datasets"],
     produces: ["Feeder maps per region", "Feeder loading"],

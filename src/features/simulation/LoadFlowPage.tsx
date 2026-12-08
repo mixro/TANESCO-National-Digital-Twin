@@ -3,7 +3,7 @@ import { Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAssets } from "@/data/api";
-import { useAssetIndex } from "@/data";
+import { useNameOf } from "@/data";
 import { Inspector } from "@/features/inspector/Inspector";
 import { ConfidenceBadge } from "@/features/inspector/ConfidenceBadge";
 import { ASSUMPTIONS, SCENARIOS } from "@/sim/network";
@@ -51,10 +51,9 @@ export function Seg<T extends string>({ value, options, onChange }: { value: T; 
 export function LoadFlowPage() {
   const { inputs, result, status, error, setInputs, toggleOutage, togglePlant, clearOutages } = useSim();
   const { data: assets } = useAssets();
-  const index = useAssetIndex();
   const select = useUi((s) => s.select);
   const selectedId = useUi((s) => s.selectedId);
-  const [tab, setTab] = useState<"lines" | "buses" | "plants">("lines");
+  const [tab, setTab] = useState<"lines" | "transformers" | "buses" | "shunts" | "plants">("lines");
   const [kvFilter, setKvFilter] = useState<string>("");
 
   const scenario = SCENARIOS.find((s) => s.demandPct === inputs.demandPct);
@@ -67,7 +66,7 @@ export function LoadFlowPage() {
   }, [assets, result, kvFilter]);
 
   const t = result?.totals;
-  const nameOf = (id: string) => index.get(id)?.name ?? id;
+  const nameOf = useNameOf();
 
   return (
     <div className="flex min-w-0 flex-1">
@@ -153,6 +152,15 @@ export function LoadFlowPage() {
                 className="w-20 rounded-md border border-slate-300 bg-white px-2 py-1 font-mono text-slate-900"
               />
             </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-500" title="Tap changers and capacitor/reactor switching (AC only)">
+              <input
+                type="checkbox"
+                checked={inputs.autoControl}
+                onChange={(e) => setInputs({ autoControl: e.target.checked })}
+                className="accent-sky-600"
+              />
+              Automatic voltage control
+            </label>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <span className="w-28 text-sm text-slate-500">Outages</span>
@@ -208,11 +216,16 @@ export function LoadFlowPage() {
                 sub={result.maxLoading ? nameOf(result.maxLoading.id) : undefined}
                 tone={result.maxLoading && result.maxLoading.pct > 100 ? "bad" : result.maxLoading && result.maxLoading.pct > 80 ? "warn" : "good"}
               />
-              <Stat label="Overloaded lines" value={result.overloaded} tone={result.overloaded ? "bad" : "good"} sub="above 100% of rating" />
+              <Stat
+                label="Overloaded lines"
+                value={result.overloaded}
+                tone={result.overloaded ? "bad" : "good"}
+                sub={`above 100% of rating · ${result.overloadedTransformers} transformer${result.overloadedTransformers === 1 ? "" : "s"}`}
+              />
               <Stat
                 label="Voltage range"
                 value={result.minVoltage && result.maxVoltage ? `${fmt(result.minVoltage.vm, 2)}–${fmt(result.maxVoltage.vm, 2)}` : "—"}
-                sub={result.minVoltage ? `lowest at ${nameOf(result.minVoltage.id)}` : "pu"}
+                sub={result.minVoltage ? `lowest at ${nameOf(result.minVoltage.id)}${result.minVoltage.kv ? ` ${result.minVoltage.kv} kV` : ""}` : "pu"}
                 tone={result.minVoltage && (result.minVoltage.vm < 0.9 || (result.maxVoltage?.vm ?? 1) > 1.1) ? "warn" : "good"}
               />
               <Stat label="Unserved load" value={`${fmt(t.unservedMw)} MW`} tone={t.unservedMw > 0.5 ? "bad" : "good"} sub="cut off by outages" />
@@ -246,6 +259,8 @@ export function LoadFlowPage() {
                   options={[
                     { v: "lines", label: "Lines" },
                     { v: "buses", label: "Substation voltages" },
+                    { v: "transformers", label: "Transformers" },
+                    { v: "shunts", label: "Compensation" },
                     { v: "plants", label: "Dispatch" },
                   ]}
                   onChange={setTab}
@@ -352,29 +367,130 @@ export function LoadFlowPage() {
                     </thead>
                     <tbody>
                       {[...assets.substations, ...assets.nodes]
-                        .map((a) => ({ a, b: result.buses[a.id] }))
-                        .sort((x, y) => (x.b?.vm ?? 9) - (y.b?.vm ?? 9))
-                        .map(({ a, b }) => (
+                        .flatMap((a) => {
+                          const b = result.buses[a.id];
+                          return (b?.levels ?? []).map((lv, k) => ({ a, b, lv, k }));
+                        })
+                        .sort((x, y) => (x.lv.vm ?? 9) - (y.lv.vm ?? 9))
+                        .map(({ a, b, lv, k }) => (
                           <tr
-                            key={a.id}
+                            key={lv.key}
                             onClick={() => select(a.id, { focus: true })}
                             className={cn("cursor-pointer border-t border-slate-100 hover:bg-sky-50/60", selectedId === a.id && "bg-sky-50")}
                           >
-                            <td className="px-3 py-1.5">{a.name}</td>
+                            <td className="px-3 py-1.5">
+                              {a.name}
+                              {lv.kv && <span className="ml-1.5 text-xs text-slate-500">{lv.kv} kV</span>}
+                            </td>
                             <td
                               className={cn(
                                 "px-3 py-1.5 text-right font-mono",
-                                b?.vm !== null && b?.vm !== undefined && (b.vm < 0.9 || b.vm > 1.1) && "font-semibold text-amber-600",
+                                lv.vm !== null && (lv.vm < 0.9 || lv.vm > 1.1) && "font-semibold text-amber-600",
                               )}
                             >
-                              {b?.vm != null ? fmt(b.vm, 3) : "—"}
+                              {lv.vm != null ? fmt(lv.vm, 3) : "—"}
                             </td>
-                            <td className="px-3 py-1.5 text-right font-mono">{b?.vaDeg != null ? fmt(b.vaDeg, 1) : "—"}</td>
-                            <td className="px-3 py-1.5 text-right font-mono">{fmt(b?.loadMw, 1)}</td>
-                            <td className="px-3 py-1.5 text-right font-mono">{b?.genMw ? fmt(b.genMw, 1) : "—"}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">{lv.vaDeg != null ? fmt(lv.vaDeg, 1) : "—"}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">{k === (b?.levels.length ?? 1) - 1 ? fmt(b?.loadMw, 1) : ""}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">{k === 0 && b?.genMw ? fmt(b.genMw, 1) : ""}</td>
                             <td className="px-3 py-1.5 text-xs">
-                              {b?.energised ? "Energised" : b?.inModel ? <Badge variant="unknown">De-energised</Badge> : <span className="text-slate-400">No listed line</span>}
+                              {lv.energised ? "Energised" : b?.inModel ? <Badge variant="unknown">De-energised</Badge> : <span className="text-slate-400">No listed line</span>}
                             </td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                )}
+                {tab === "transformers" && (
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 text-left text-slate-600">
+                      <tr>
+                        <th className="px-3 py-2">In service</th>
+                        <th className="px-3 py-2">Transformer</th>
+                        <th className="px-3 py-2 text-right">Rating MVA</th>
+                        <th className="px-3 py-2 text-right">Flow MW</th>
+                        <th className="px-3 py-2 text-right">MVA</th>
+                        <th className="px-3 py-2">Loading</th>
+                        <th className="px-3 py-2 text-right">Tap</th>
+                        <th className="px-3 py-2 text-right">Losses MW</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Object.values(result.transformers)
+                        .sort((a, b) => (b.loadingPct ?? -1) - (a.loadingPct ?? -1))
+                        .map((t) => (
+                          <tr
+                            key={t.id}
+                            onClick={() => select(t.sub, { focus: true })}
+                            className={cn("cursor-pointer border-t border-slate-100 hover:bg-sky-50/60", selectedId === t.sub && "bg-sky-50")}
+                          >
+                            <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                aria-label={`${t.name} in service`}
+                                checked={t.inService}
+                                onChange={() => toggleOutage(t.id)}
+                                className="accent-sky-600"
+                              />
+                            </td>
+                            <td className="px-3 py-1.5">{t.name}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">
+                              {fmt(t.ratingMva, 0)} <Badge variant="estimated">Est.</Badge>
+                            </td>
+                            <td className="px-3 py-1.5 text-right font-mono">{t.energised ? `${t.pHvMw >= 0 ? "▼" : "▲"} ${fmt(Math.abs(t.pHvMw), 1)}` : "—"}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">{t.energised ? fmt(t.sMva, 1) : "—"}</td>
+                            <td className="px-3 py-1.5">
+                              {t.loadingPct === null ? (
+                                <Badge variant="unknown">{t.inService ? "De-energised" : "Out of service"}</Badge>
+                              ) : (
+                                <div className="flex items-center gap-2">
+                                  <div className="h-1.5 w-20 overflow-hidden rounded bg-slate-100">
+                                    <div className="h-full" style={{ width: `${Math.min(100, t.loadingPct)}%`, background: loadingColor(t.loadingPct) }} />
+                                  </div>
+                                  <span className={cn("font-mono text-xs", t.loadingPct > 100 && "font-semibold text-red-600")}>{fmt(t.loadingPct)}%</span>
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-3 py-1.5 text-right font-mono text-xs">{fmt(t.tap, 4)}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">{t.energised ? fmt(t.lossMw, 2) : "—"}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                )}
+                {tab === "shunts" && (
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 text-left text-slate-600">
+                      <tr>
+                        <th className="px-3 py-2">In service</th>
+                        <th className="px-3 py-2">Element</th>
+                        <th className="px-3 py-2">Type</th>
+                        <th className="px-3 py-2 text-right">Rated MVAr</th>
+                        <th className="px-3 py-2 text-right">Steps on</th>
+                        <th className="px-3 py-2 text-right">MVAr now</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {Object.values(result.shunts)
+                        .sort((a, b) => Math.abs(b.mvar) - Math.abs(a.mvar))
+                        .map((sh) => (
+                          <tr
+                            key={sh.id}
+                            onClick={() => select(sh.sub, { focus: true })}
+                            className={cn("cursor-pointer border-t border-slate-100 hover:bg-sky-50/60", selectedId === sh.sub && "bg-sky-50")}
+                          >
+                            <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                              <input type="checkbox" aria-label={`${sh.name} in service`} checked={sh.inService} onChange={() => toggleOutage(sh.id)} className="accent-sky-600" />
+                            </td>
+                            <td className="px-3 py-1.5">{sh.name}</td>
+                            <td className="px-3 py-1.5 text-xs">
+                              {sh.kind === "capacitor" ? "Capacitor bank" : "Line reactors"} <Badge variant="estimated">Est.</Badge>
+                            </td>
+                            <td className="px-3 py-1.5 text-right font-mono">{fmt(sh.ratedMvar, 1)}</td>
+                            <td className="px-3 py-1.5 text-right font-mono">
+                              {sh.stepsOn}/{sh.steps}
+                            </td>
+                            <td className="px-3 py-1.5 text-right font-mono">{sh.energised ? fmt(sh.mvar, 1) : "—"}</td>
                           </tr>
                         ))}
                     </tbody>

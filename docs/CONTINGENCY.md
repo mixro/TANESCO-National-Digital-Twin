@@ -5,7 +5,7 @@ Code: `src/sim/contingency.ts`, run in `src/sim/studiesWorker.ts`. Page: `#/cont
 ## Method
 
 1. Solve the current operating state, with the method, demand, power factor and any outages set on the load flow page. This is the base case.
-2. For every line that is energised in the base case, and every plant that is dispatched, switch that one element out and rerun the full load flow. That is about 100 cases, which take under half a second in the browser.
+2. For every line and transformer unit that is energised in the base case, and every plant that is dispatched, switch that one element out and rerun the full load flow. That is about 135 cases, which take about 3 seconds in a background worker. Each case starts from the base case's voltages and taps; capacitor banks and reactors are reset from the new operating point.
 3. Compare each case with the base case and classify it.
 
 | Outcome | Meaning |
@@ -29,6 +29,6 @@ These weights are a choice of this project and are marked Estimated.
 
 - It is steady state only. No protection, special protection schemes, automatic load shedding or operator actions are modelled.
 - When a plant trips, the other plants in its island pick up its output in proportion to their capacity, with no reserve or ramp limits.
-- Transformers are ideal and not separate elements yet, so transformer outages are not screened.
-- Every load flow assumption applies, in particular the missing capacitor banks and tap changers. Many low-voltage violations and AC non-convergence cases point to weak voltage support in the model rather than real collapse.
+- Transformer ratings and impedances are Estimated (see TRANSFORMERS.md), so transformer overloads are pointers to check, not findings.
+- Every load flow assumption applies, in particular the missing capacitor banks and tap changers. Capacitor banks and line reactors are now modelled (Estimated), but there are no SVCs or generator reactive limits.
 - JNHPP–Chalinze is modelled as a single circuit, as it appears in Annex 21, so losing it or JNHPP itself sheds about 600 MW at the default scenario. If it is really a double circuit, add the second circuit to `data/raw` and this result will change.

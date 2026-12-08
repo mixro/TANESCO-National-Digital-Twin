@@ -11,7 +11,8 @@ import { useUi } from "@/state/ui";
 import { KV_COLORS } from "@/lib/grid";
 import { fmt } from "@/lib/utils";
 import { LOADING_STOPS } from "@/features/simulation/loading";
-import { buildPlantSld, buildSld, type Bay } from "./layout";
+import { buildPlantSld, buildSld } from "./layout";
+import { buildTopology } from "@/sim/topology";
 import { SldDiagram } from "./SldDiagram";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -48,8 +49,9 @@ export function SingleLinePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assetId]);
 
+  const topo = useMemo(() => (assets ? buildTopology(assets) : null), [assets]);
   const model = useMemo(() => {
-    if (!assets || !asset) return null;
+    if (!assets || !asset || !topo) return null;
     if (asset.kind === "plant")
       return buildPlantSld({ plant: asset, lines: assets.lines, result, plantOutages: inputs.plantOutages, nameOf });
     if (asset.kind === "substation" || asset.kind === "node")
@@ -57,6 +59,7 @@ export function SingleLinePage() {
         bus: asset,
         lines: assets.lines,
         plants: assets.plants,
+        topo,
         result,
         outages: inputs.outages,
         plantOutages: inputs.plantOutages,
@@ -64,12 +67,12 @@ export function SingleLinePage() {
       });
     return null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assets, asset, result, inputs.outages, inputs.plantOutages, index]);
+  }, [assets, asset, topo, result, inputs.outages, inputs.plantOutages, index]);
 
-  const onBreaker = (bay: Bay) => {
-    if (!bay.switchId) return;
-    if (bay.kind === "gen") togglePlant(bay.switchId);
-    else if (bay.kind === "line") toggleOutage(bay.switchId);
+  const onBreaker = ({ switchId, kind }: { switchId: string | null; kind: string }) => {
+    if (!switchId) return;
+    if (kind === "gen") togglePlant(switchId);
+    else toggleOutage(switchId); // lines, transformers, shunts
   };
 
   const options = useMemo(() => {
@@ -99,7 +102,7 @@ export function SingleLinePage() {
             </div>
             <p className="mt-1 max-w-3xl text-sm text-slate-600">
               Generated from the model, with the current <Link to="/load-flow" className="text-sky-700 hover:underline">load flow</Link> drawn on
-              top. Click a breaker to switch that line or generator out of service; the load flow reruns at once and every page updates.
+              top. Click a breaker to switch that line, transformer, shunt or generator out of service; the load flow reruns at once and every page updates.
             </p>
           </div>
           <label className="flex items-center gap-2 text-sm">
@@ -140,8 +143,9 @@ export function SingleLinePage() {
 
         <div role="note" className="rounded-lg border border-amber-300 bg-amber-100 p-3 text-sm text-amber-950">
           <strong>Estimated arrangement.</strong> TANESCO does not publish busbar layouts, so every diagram uses a typical single busbar per
-          voltage level with one bay per line from EWURA's Annex 21. Transformer count and ratings are not published: one ideal transformer is
-          drawn between adjacent levels and the substation is one node in the load flow, so all its busbars show the same per-unit voltage.
+          voltage level with one bay per line from EWURA's Annex 21. Transformer count, ratings and impedances are not published: two units
+          with typical impedance are assumed between adjacent levels, sized from the published installed MVA or a typical rating. Capacitor
+          banks and line reactors are Estimated too.
           {asset?.kind === "plant" && " The plant is drawn as one equivalent unit; terminal voltage and step-up transformer are not published."}
         </div>
 
@@ -159,7 +163,7 @@ export function SingleLinePage() {
             ) : (
               <>
                 <Fact label="Load served">{br ? `${fmt(br.energised ? br.loadMw : 0, 1)} MW` : "—"}</Fact>
-                <Fact label="Generation here">{br ? `${fmt(br.genMw, 1)} MW` : "—"}</Fact>
+                <Fact label="Generation here">{br ? `${fmt(br.genMw + 0, 1)} MW` : "—"}</Fact>
               </>
             )}
             <Fact label="Outages (whole grid)">

@@ -8,7 +8,8 @@ import type { Bay, SldModel } from "./layout";
 type Props = {
   model: SldModel;
   selectedId: string | null;
-  onBreaker: (bay: Bay) => void;
+  /** A breaker was clicked: `kind` is the bay kind, or "transformer". */
+  onBreaker: (target: { switchId: string | null; kind: string }) => void;
   onSelect: (id: string) => void;
 };
 
@@ -143,6 +144,55 @@ function BayAbove({ bay, busY, color, selected, onBreaker, onSelect }: { bay: Ba
   );
 }
 
+function ShuntBay({ bay, busY, color, onBreaker }: { bay: Bay; busY: number; color: string } & Pick<Props, "onBreaker">) {
+  const live = bay.closed && bay.energised;
+  const stroke = live ? color : DEAD;
+  const x = bay.x;
+  const yBrk = busY + 60;
+  const ySym = busY + 96;
+  return (
+    <g>
+      <line x1={x} y1={busY} x2={x} y2={busY + 26} stroke={stroke} strokeWidth={2} />
+      <Isolator x={x} y={busY + 34} closed={bay.closed} color={stroke} />
+      <line x1={x} y1={busY + 42} x2={x} y2={yBrk - BREAKER / 2} stroke={stroke} strokeWidth={2} />
+      <Breaker
+        x={x}
+        y={yBrk}
+        closed={bay.closed}
+        interactive={!!bay.switchId}
+        onClick={() => onBreaker(bay)}
+        title={`${bay.closed ? "Open" : "Close"} breaker: ${bay.label}`}
+      />
+      <line x1={x} y1={yBrk + BREAKER / 2} x2={x} y2={ySym - 8} stroke={stroke} strokeWidth={2} strokeDasharray={live ? undefined : "5 4"} />
+      {bay.shunt === "capacitor" ? (
+        <g stroke={stroke} strokeWidth={2.5}>
+          <line x1={x - 11} y1={ySym - 4} x2={x + 11} y2={ySym - 4} />
+          <line x1={x - 11} y1={ySym + 4} x2={x + 11} y2={ySym + 4} />
+          <line x1={x} y1={ySym + 4} x2={x} y2={ySym + 12} strokeWidth={2} />
+          <line x1={x - 7} y1={ySym + 12} x2={x + 7} y2={ySym + 12} strokeWidth={2} />
+        </g>
+      ) : (
+        <g fill="none" stroke={stroke} strokeWidth={2}>
+          <path d={`M ${x} ${ySym - 8} a 5 5 0 0 1 0 8 a 5 5 0 0 1 0 8 a 5 5 0 0 1 0 8`} />
+          <line x1={x - 7} y1={ySym + 16} x2={x + 7} y2={ySym + 16} />
+        </g>
+      )}
+      <text x={x} y={busY + 130} textAnchor="middle" fontSize={12} fontWeight={600} className="fill-slate-800">
+        {bay.label}
+      </text>
+      <text x={x} y={busY + 144} textAnchor="middle" fontSize={10} className="fill-slate-500">
+        {bay.sublabel}
+      </text>
+      {bay.mvar != null && Math.abs(bay.mvar) > 0.05 && (
+        <text x={x + 14} y={busY + 86} fontSize={11} fontWeight={600} className="fill-slate-700 font-mono">
+          {bay.mvar > 0 ? "+" : "−"}
+          {fmt(Math.abs(bay.mvar), 1)} MVAr
+        </text>
+      )}
+    </g>
+  );
+}
+
 function LoadBay({ bay, busY, color }: { bay: Bay; busY: number; color: string }) {
   const stroke = bay.energised ? color : DEAD;
   const x = bay.x;
@@ -194,17 +244,21 @@ export function SldDiagram({ model, selectedId, onBreaker, onSelect }: Props) {
           className="text-slate-700"
         >
           {model.transformers.map((t) => {
-            const color = model.energised ? "currentColor" : DEAD;
+            const live = t.switchId ? !!t.closed && !!t.energised : model.energised;
+            const color = live ? "currentColor" : DEAD;
             const mid = (t.yTop + t.yBottom) / 2;
+            const closed = t.closed ?? true;
+            const toggle = () => t.switchId && onBreaker({ switchId: t.switchId, kind: "transformer" });
+            const title = t.switchId ? `${closed ? "Open" : "Close"} breaker: ${t.label ?? t.key}` : "Transformer breaker (not a separate element in the model)";
             return (
               <g key={t.key}>
                 <line x1={t.x} y1={t.yTop} x2={t.x} y2={t.yTop + 30} stroke={color} strokeWidth={2} />
-                <Breaker x={t.x} y={t.yTop + 40} closed interactive={false} title="Transformer breaker (transformers are ideal in the model, not switchable yet)" />
-                <line x1={t.x} y1={t.yTop + 48} x2={t.x} y2={mid - 30} stroke={color} strokeWidth={2} />
-                <circle cx={t.x} cy={mid - 12} r={18} fill="none" stroke={t.hvKv ? KV_COLORS[t.hvKv] : color} strokeWidth={2.2} />
-                <circle cx={t.x} cy={mid + 12} r={18} fill="none" stroke={t.lvKv ? KV_COLORS[t.lvKv] : color} strokeWidth={2.2} />
-                <line x1={t.x} y1={mid + 30} x2={t.x} y2={t.yBottom - 48} stroke={color} strokeWidth={2} />
-                <Breaker x={t.x} y={t.yBottom - 40} closed interactive={false} title="Transformer breaker (not switchable yet)" />
+                <Breaker x={t.x} y={t.yTop + 40} closed={closed} interactive={!!t.switchId} onClick={toggle} title={title} />
+                <line x1={t.x} y1={t.yTop + 48} x2={t.x} y2={mid - 30} stroke={color} strokeWidth={2} strokeDasharray={live ? undefined : "5 4"} />
+                <circle cx={t.x} cy={mid - 12} r={18} fill="none" stroke={live && t.hvKv ? KV_COLORS[t.hvKv] : color} strokeWidth={2.2} />
+                <circle cx={t.x} cy={mid + 12} r={18} fill="none" stroke={live && t.lvKv ? KV_COLORS[t.lvKv] : color} strokeWidth={2.2} />
+                <line x1={t.x} y1={mid + 30} x2={t.x} y2={t.yBottom - 48} stroke={color} strokeWidth={2} strokeDasharray={live ? undefined : "5 4"} />
+                <Breaker x={t.x} y={t.yBottom - 40} closed={closed} interactive={!!t.switchId} onClick={toggle} title={title} />
                 <line x1={t.x} y1={t.yBottom - 32} x2={t.x} y2={t.yBottom} stroke={color} strokeWidth={2} />
                 <text x={t.x + 28} y={mid - 6} fontSize={12} fontWeight={600} className="fill-slate-800">
                   {t.label ?? `${t.key} ${t.hvKv}/${t.lvKv} kV`}
@@ -217,25 +271,34 @@ export function SldDiagram({ model, selectedId, onBreaker, onSelect }: Props) {
                     {t.pDownMw >= 0 ? "▼" : "▲"} {fmt(Math.abs(t.pDownMw), 1)} MW
                   </text>
                 )}
+                {t.loadingPct != null && (
+                  <text x={t.x + 28} y={mid + 40} fontSize={11} fill={loadingColor(t.loadingPct)} className="font-mono">
+                    {fmt(t.loadingPct)}% loaded
+                  </text>
+                )}
               </g>
             );
           })}
 
           {model.levels.map((lv, i) => {
             const color = lv.kv ? KV_COLORS[lv.kv] : KV_COLORS[0];
-            const busColor = model.energised ? color : DEAD;
+            const busColor = lv.energised ? color : DEAD;
             return (
               <g key={i}>
                 {lv.bays
-                  .filter((b) => b.kind !== "load")
+                  .filter((b) => !b.below)
                   .map((b) => (
                     <BayAbove key={b.key} bay={b} busY={lv.y} color={color} selected={selectedId === b.targetId} onBreaker={onBreaker} onSelect={onSelect} />
                   ))}
                 {lv.bays
-                  .filter((b) => b.kind === "load")
-                  .map((b) => (
-                    <LoadBay key={b.key} bay={b} busY={lv.y} color={color} />
-                  ))}
+                  .filter((b) => b.below)
+                  .map((b) =>
+                    b.kind === "shunt" ? (
+                      <ShuntBay key={b.key} bay={b} busY={lv.y} color={color} onBreaker={onBreaker} />
+                    ) : (
+                      <LoadBay key={b.key} bay={b} busY={lv.y} color={color} />
+                    ),
+                  )}
                 <line x1={lv.x0} y1={lv.y} x2={lv.x1} y2={lv.y} stroke={busColor} strokeWidth={7} strokeLinecap="round" />
                 <text x={lv.x0} y={lv.y + 22} fontSize={12} fontWeight={700} fill={busColor}>
                   {lv.label ?? (lv.kv ? `${lv.kv} kV bus` : "Bus (voltage not known)")}

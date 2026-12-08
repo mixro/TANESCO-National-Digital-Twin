@@ -171,6 +171,8 @@ export interface AcOptions {
   tol?: number; // pu
   maxIter?: number;
   initialAnglesDeg?: number[];
+  /** Warm start for PQ bus voltage magnitudes (pu). */
+  initialVm?: number[];
 }
 
 export function solveAc(c: PFCase, opts: AcOptions = {}): PFResult {
@@ -182,6 +184,7 @@ export function solveAc(c: PFCase, opts: AcOptions = {}): PFResult {
   const V = new Float64Array(c.buses.map((b) => (b.type === "pq" ? 1 : b.vset)));
   const T = new Float64Array(n);
   if (opts.initialAnglesDeg) opts.initialAnglesDeg.forEach((a, i) => (T[i] = a / DEG));
+  if (opts.initialVm) opts.initialVm.forEach((v, i) => c.buses[i]?.type === "pq" && v > 0.5 && v < 1.5 && (V[i] = v));
 
   const pvpq = [...Array(n).keys()].filter((i) => c.buses[i]?.type !== "slack");
   const pq = [...Array(n).keys()].filter((i) => c.buses[i]?.type === "pq");

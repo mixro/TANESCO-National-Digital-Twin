@@ -47,7 +47,7 @@ const NAV: { title: string; items: NavItem[] }[] = [
   },
   {
     title: "Coming next",
-    items: [{ to: "/distribution", label: "Distribution networks", icon: <Waypoints className="size-4" />, soon: "Phase 5" }],
+    items: [{ to: "/distribution", label: "Distribution networks", icon: <Waypoints className="size-4" />, soon: "Later" }],
   },
 ];
 

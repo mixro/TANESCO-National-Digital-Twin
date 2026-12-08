@@ -22,7 +22,7 @@ describe("national grid load flow", () => {
   });
 
   it("keeps voltages in a plausible band", () => {
-    // No capacitor banks or transformer taps are modelled, so radial ends sag.
+    // Radial 66 kV ends still sag; the far 132 kV lines in the west run high at light load (no 132 kV reactors).
     expect(ac.minVoltage?.vm).toBeGreaterThan(0.75);
     expect(ac.maxVoltage?.vm).toBeLessThan(1.15);
   });
@@ -49,6 +49,39 @@ describe("national grid load flow", () => {
     expect(r.totals.lossesMw).toBeGreaterThan(0);
     expect(r.totals.unservedMw).toBeGreaterThan(0);
     expect(r.totals.genMw).toBeLessThanOrEqual(r.totals.capacityMw);
+  });
+
+  it("splits multi-voltage substations into one bus per level joined by transformers", () => {
+    const ch = ac.buses["SS-PWA-CHALINZE-400"];
+    expect(ch?.levels.map((l) => l.kv)).toEqual([400, 220, 132]);
+    const trs = Object.values(ac.transformers).filter((t) => t.sub === "SS-PWA-CHALINZE-400");
+    expect(trs.length).toBe(4); // two units per level pair
+    for (const t of trs) expect(t.energised).toBe(true);
+    // with no transformer losses beyond I²R, both units of a pair share the flow equally
+    const pair = trs.filter((t) => t.hvKv === 400);
+    expect(pair[0]?.sMva).toBeCloseTo(pair[1]?.sMva as number, 6);
+  });
+
+  it("automatic control keeps tap changers in range and brings load buses closer to 1 pu", () => {
+    const off = runSimulation(assets, { ...DEFAULT_INPUTS, autoControl: false });
+    for (const t of Object.values(ac.transformers)) {
+      expect(t.tap).toBeGreaterThanOrEqual(0.9 - 1e-9);
+      expect(t.tap).toBeLessThanOrEqual(1.1 + 1e-9);
+    }
+    const spread = (r: typeof ac) =>
+      Object.values(r.buses)
+        .flatMap((b) => b.levels)
+        .filter((l) => l.energised && l.vm !== null)
+        .reduce((s, l) => s + Math.abs((l.vm as number) - 1), 0);
+    if (off.converged) expect(spread(ac)).toBeLessThan(spread(off));
+  });
+
+  it("switching out one transformer unit moves its flow onto the other", () => {
+    const id = Object.values(ac.transformers).find((t) => t.sub === "SS-PWA-CHALINZE-400" && t.hvKv === 400 && t.unit === 1)?.id as string;
+    const r = runSimulation(assets, { ...DEFAULT_INPUTS, outages: [id] }, {}, { control: ac.control });
+    const other = id.replace(/-1$/, "-2");
+    expect(r.transformers[id]?.energised).toBe(false);
+    expect(r.transformers[other]?.sMva).toBeGreaterThan((ac.transformers[other]?.sMva ?? 0) * 1.5);
   });
 
   it("is fast enough to rerun on every toggle", () => {

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useAssetIndex } from "@/data";
+import { useNameOf } from "@/data";
 import { Inspector } from "@/features/inspector/Inspector";
 import { ConfidenceBadge } from "@/features/inspector/ConfidenceBadge";
 import { Seg, Stat } from "@/features/simulation/LoadFlowPage";
@@ -24,7 +24,7 @@ function OutcomeChip({ o }: { o: Outcome }) {
 }
 
 function ViolationText({ v, nameOf }: { v: Violation; nameOf: (id: string) => string }) {
-  const name = nameOf(v.id);
+  const name = `${nameOf(v.id)}${v.kv && v.kind !== "overload" ? ` ${v.kv} kV` : ""}`;
   if (v.kind === "overload")
     return (
       <>
@@ -43,11 +43,11 @@ function ViolationText({ v, nameOf }: { v: Violation; nameOf: (id: string) => st
 export function ContingencyPage() {
   const { n1, n1Status, error } = useStudies();
   const { inputs, toggleOutage, togglePlant } = useSim();
-  const index = useAssetIndex();
+  const transformers = useSim((s) => s.result?.transformers);
   const select = useUi((s) => s.select);
   const selectedId = useUi((s) => s.selectedId);
-  const nameOf = (id: string) => index.get(id)?.name ?? id;
-  const [kind, setKind] = useState<"all" | "line" | "plant">("all");
+  const nameOf = useNameOf();
+  const [kind, setKind] = useState<"all" | "line" | "transformer" | "plant">("all");
   const [outcome, setOutcome] = useState<Outcome | "">("");
   const [expanded, setExpanded] = useState<string | null>(null);
 
@@ -55,7 +55,7 @@ export function ContingencyPage() {
     () => (n1?.cases ?? []).filter((c) => (kind === "all" || c.kind === kind) && (!outcome || c.outcome === outcome)),
     [n1, kind, outcome],
   );
-  const apply = (c: ContingencyCase) => (c.kind === "line" ? toggleOutage(c.id) : togglePlant(c.id));
+  const apply = (c: ContingencyCase) => (c.kind === "plant" ? togglePlant(c.id) : toggleOutage(c.id));
   const outCount = inputs.outages.length + inputs.plantOutages.length;
 
   return (
@@ -68,7 +68,7 @@ export function ContingencyPage() {
             {n1Status === "running" && <Loader2 className="size-4 animate-spin text-slate-400" aria-label="Running" />}
           </div>
           <p className="mt-1 max-w-3xl text-sm text-slate-600">
-            Every energised line and every running plant is taken out in turn and the full load flow is rerun. Each case is compared with the
+            Every energised line, every transformer unit and every running plant is taken out in turn and the full load flow is rerun. Each case is compared with the
             current operating state: {inputs.method.toUpperCase()}, {inputs.demandPct}% demand
             {outCount > 0 ? `, with ${outCount} element${outCount === 1 ? "" : "s"} already out` : ", all elements in service"}. Change it on the{" "}
             <Link to="/load-flow" className="text-sky-700 hover:underline">
@@ -117,6 +117,7 @@ export function ContingencyPage() {
                   options={[
                     { v: "all", label: "All" },
                     { v: "line", label: "Line outages" },
+                    { v: "transformer", label: "Transformer outages" },
                     { v: "plant", label: "Plant outages" },
                   ]}
                   onChange={setKind}
@@ -154,13 +155,14 @@ export function ContingencyPage() {
                     {cases.map((c) => {
                       const rank = n1.cases.indexOf(c) + 1;
                       const open = expanded === c.id;
-                      const applied = c.kind === "line" ? inputs.outages.includes(c.id) : inputs.plantOutages.includes(c.id);
+                      const applied = c.kind === "plant" ? inputs.plantOutages.includes(c.id) : inputs.outages.includes(c.id);
                       return (
                         <Fragment key={c.id}>
                           <tr
                             onClick={() => {
                               setExpanded(open ? null : c.id);
-                              select(c.id);
+                              // transformers are shown through their substation
+                              select(transformers?.[c.id]?.sub ?? c.id);
                             }}
                             className={cn("cursor-pointer border-t border-slate-100 hover:bg-sky-50/60", selectedId === c.id && "bg-sky-50")}
                           >
@@ -168,7 +170,7 @@ export function ContingencyPage() {
                             <td className="px-3 py-1.5">
                               {nameOf(c.id)}{" "}
                               <Badge variant="outline" className="ml-1">
-                                {c.kind === "line" ? "line" : "plant"}
+                                {c.kind}
                               </Badge>
                             </td>
                             <td className="px-3 py-1.5">
@@ -233,6 +235,8 @@ export function ContingencyPage() {
               A violation counts as new when it is absent before the outage, or worse by more than {N1_LIMITS.worsenPct} percentage points of
               loading or {N1_LIMITS.worsenPu} pu of voltage.
             </li>
+            <li>Transformer units are screened one at a time. Their ratings and impedances are Estimated, so treat transformer overloads as a pointer to check, not a finding.</li>
+            <li>Taps start from the base case and may move again after the outage; capacitor banks and line reactors are reset from the new operating point.</li>
             <li>When a plant trips, the remaining plants in its island pick up its output in proportion to their capacity (unlimited reserve up to capacity).</li>
             <li>No protection, remedial action schemes or operator actions are modelled: this is a plain steady-state N-1 screen.</li>
             <li>
