@@ -10,6 +10,17 @@ import "./index.css";
 
 setWorkerUrl(maplibreWorkerUrl);
 
+// The router uses hash URLs (/#/overview). If someone opens or refreshes a plain path such as /overview
+// (the host serves index.html for it), move that path into the hash so the right page opens.
+{
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const { pathname, search, hash } = window.location;
+  const path = pathname.startsWith(base) ? pathname.slice(base.length) : pathname;
+  if (path && path !== "/" && path !== "/index.html" && !hash) {
+    window.history.replaceState(null, "", `${base}/#${path}${search}`);
+  }
+}
+
 const queryClient = new QueryClient();
 
 createRoot(document.getElementById("root") as HTMLElement).render(
