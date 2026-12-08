@@ -4,7 +4,8 @@ import { useAssets } from "@/data/api";
 import { useNameOf } from "@/data";
 import { useSim } from "@/state/sim";
 import type { SimInputs, SimResult } from "@/sim/network";
-import { DEFAULT_FREQ_OPTIONS, dispatchedPlants, simulateFrequency } from "@/sim/frequency";
+import { DEFAULT_FREQ_OPTIONS, dispatchedPlants, simulateFrequency, type DispatchedPlant, type FrequencyResult } from "@/sim/frequency";
+import type { Plant } from "@/schemas/assets";
 import {
   History,
   HISTORY_LEN,
@@ -96,6 +97,51 @@ export function trendWithTime(key: string): [number, number][] {
   return t.map((x, i) => [x, v[i] as number]);
 }
 
+export type TripListener = (fr: FrequencyResult, label: string) => void;
+let tripListener: TripListener | null = null;
+/** The simulation lab listens for frequency events (to apply load shedding and collapse to the load flow). */
+export function setTripListener(fn: TripListener | null) {
+  tripListener = fn;
+}
+
+export { log as logEvent };
+
+/** Stop any frequency transient and AGC recovery at once (reset to normal). */
+export function clearFrequencyTransient() {
+  tstate.transient = null;
+  tstate.agcHz = 0;
+}
+
+/**
+ * A sudden loss of generation (plants tripped, import lost or a demand step): runs the estimated
+ * frequency-response model and replays its trace in the live frequency. Returns the result.
+ */
+export function frequencyEvent(base: SimResult, plants: Plant[], ev: { plants?: string[]; extraMw?: number; label: string }): FrequencyResult | null {
+  const dp = dispatchedPlants(plants, base.plants);
+  const ids = new Set(ev.plants ?? []);
+  const lost = dp.filter((p) => ids.has(p.id) && p.dispatchMw > 0);
+  const rest = dp.filter((p) => !ids.has(p.id));
+  const extra = Math.max(0, ev.extraMw ?? 0);
+  const mw = lost.reduce((a, p) => a + p.dispatchMw, 0) + extra;
+  if (mw < 1) return null;
+  const biggest = lost.reduce<DispatchedPlant | null>((a, p) => (!a || p.capacityMw > a.capacityMw ? p : a), null);
+  const combined: DispatchedPlant = {
+    id: "__event",
+    name: ev.label,
+    fuel: biggest?.fuel ?? "Solar", // an import or a load step carries no inertia
+    capacityMw: lost.reduce((a, p) => a + p.capacityMw, 0) + extra,
+    dispatchMw: mw,
+  };
+  const fr = simulateFrequency([...rest, combined], { plant: "__event", lostShare: 1 }, { ...DEFAULT_FREQ_OPTIONS, tEventS: 0, durationS: 40, dtS: 0.02 });
+  const now = Date.now();
+  startTransient(tstate, fr.t, fr.f);
+  log({ at: now + fr.nadirS * 1000, severity: fr.nadirHz < 49.5 ? "critical" : "warning", kind: "info", text: `Frequency nadir ${fr.nadirHz.toFixed(2)} Hz after loss of ${ev.label} (${mw.toFixed(0)} MW)`, element: null });
+  for (const s of fr.stages) log({ at: now + s.tS * 1000, severity: "critical", kind: "trip", text: `UFLS stage ${s.hz.toFixed(1)} Hz operated: ${s.mw.toFixed(0)} MW shed`, element: null });
+  if (fr.collapse) log({ at: now + (fr.collapseS ?? 1) * 1000, severity: "critical", kind: "trip", text: "Generators tripped on under-frequency: system collapse", element: null });
+  tripListener?.(fr, ev.label);
+  return fr;
+}
+
 function diffList(a: string[], b: string[]) {
   const A = new Set(a);
   const B = new Set(b);
@@ -123,17 +169,14 @@ export function useTelemetryRunner() {
       for (const id of lines.removed) log({ at: now, severity: "info", kind: "operation", text: `Breaker closed: ${name(id)}`, element: id });
       const plants = diffList(prev.plantOutages, cur.plantOutages);
       const base = st.result;
+      let lostMw = 0;
       for (const id of plants.added) {
         const mw = base?.plants[id]?.dispatchMw ?? 0;
+        lostMw += mw;
         log({ at: now, severity: "warning", kind: "trip", text: `Generator breaker open: ${name(id)} (−${mw.toFixed(0)} MW)`, element: id });
-        if (base && assets && mw > 1) {
-          const fr = simulateFrequency(dispatchedPlants(assets.plants, base.plants), { plant: id, lostShare: 1 }, { ...DEFAULT_FREQ_OPTIONS, tEventS: 0, durationS: 40, dtS: 0.02 });
-          startTransient(tstate, fr.t, fr.f);
-          log({ at: now + fr.nadirS * 1000, severity: fr.nadirHz < 49.5 ? "critical" : "warning", kind: "info", text: `Frequency nadir ${fr.nadirHz.toFixed(2)} Hz after loss of ${name(id)}`, element: null });
-          for (const s of fr.stages)
-            log({ at: now + s.tS * 1000, severity: "critical", kind: "trip", text: `UFLS stage ${s.hz.toFixed(1)} Hz operated: ${s.mw.toFixed(0)} MW shed`, element: null });
-        }
       }
+      if (base && assets && lostMw > 1)
+        frequencyEvent(base, assets.plants, { plants: plants.added, label: plants.added.length === 1 ? name(plants.added[0]!) : `${plants.added.length} generators` });
       for (const id of plants.removed) log({ at: now, severity: "info", kind: "operation", text: `Generator synchronised: ${name(id)}`, element: id });
       if (cur.demandPct !== prev.demandPct) log({ at: now, severity: "info", kind: "info", text: `Demand scenario set to ${cur.demandPct}% of published peaks`, element: null });
       if (cur.interchange !== prev.interchange) {

@@ -44,6 +44,11 @@ export interface SimInputs {
    * Positive = export from Tanzania (a load there), negative = import (an injection).
    */
   interchange?: Record<string, number>;
+  /**
+   * Available share of installed capacity by fuel (0–1), e.g. hydro in a drought. Missing = 1.
+   * Used by the simulation lab.
+   */
+  fuelDerate?: Partial<Record<Plant["fuel"], number>>;
 }
 
 /** Tap ratios and capacitor steps, carried from one solve to the next as a warm start. */
@@ -297,7 +302,9 @@ export function runSimulation(
   // generators on the highest level
   const gensAt = new Map<number, Plant[]>();
   const plantOut = new Set(inputs.plantOutages ?? []);
-  for (const p of assets.plants) {
+  for (const p0 of assets.plants) {
+    const f = inputs.fuelDerate?.[p0.fuel];
+    const p = f !== undefined && f !== 1 && p0.capacityMw.value ? { ...p0, capacityMw: { ...p0.capacityMw, value: p0.capacityMw.value * Math.max(0, f) } } : p0;
     if (plantOut.has(p.id) || !p.connectsTo || !p.capacityMw.value) continue;
     const i = topo.topBus(p.connectsTo);
     if (i === undefined) continue;

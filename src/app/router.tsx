@@ -10,6 +10,7 @@ import { ContingencyPage } from "@/features/studies/ContingencyPage";
 import { FaultPage } from "@/features/studies/FaultPage";
 import { DistributionPage } from "@/features/distribution/DistributionPage";
 import { FrequencyPage } from "@/features/dynamics/FrequencyPage";
+import { LabPage } from "@/features/lab/LabPage";
 import { OverviewPage } from "@/features/scada/OverviewPage";
 import { InterconnectionsPage } from "@/features/dynamics/InterconnectionsPage";
 
@@ -101,8 +102,11 @@ const interconnectionsRoute = createRoute({ getParentRoute: () => rootRoute, pat
 
 const overviewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/overview", component: OverviewPage });
 
+const labRoute = createRoute({ getParentRoute: () => rootRoute, path: "/lab", component: LabPage });
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  labRoute,
   overviewRoute,
   mapRoute,
   substationsRoute,

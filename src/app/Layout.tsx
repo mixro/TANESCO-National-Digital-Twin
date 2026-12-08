@@ -7,6 +7,7 @@ import {
   CircuitBoard,
   Factory,
   Info,
+  FlaskConical,
   LayoutDashboard,
   Map as MapIcon,
   ShieldAlert,
@@ -21,6 +22,8 @@ import { useSimulationRunner } from "@/state/sim";
 import { useStudiesRunner } from "@/state/studies";
 import { useTelemetry, useTelemetryRunner } from "@/state/telemetry";
 import { StatusBar } from "@/features/scada/StatusBar";
+import { LabBanner } from "@/features/lab/LabPage";
+import { useLab, useLabRunner } from "@/state/lab";
 import { AlarmPanel, AlarmTicker } from "@/features/scada/AlarmPanel";
 
 type NavItem = { to: string; label: string; icon: ReactNode };
@@ -34,6 +37,10 @@ const NAV: { title: string; items: NavItem[] }[] = [
       { to: "/single-line", label: "Single-line diagrams", icon: <CircuitBoard className="size-4" /> },
       { to: "/interconnections", label: "Interconnections", icon: <Globe className="size-4" /> },
     ],
+  },
+  {
+    title: "Simulation",
+    items: [{ to: "/lab", label: "Simulation lab", icon: <FlaskConical className="size-4" /> }],
   },
   {
     title: "Network assets",
@@ -60,9 +67,11 @@ export function Layout() {
   useSimulationRunner();
   useStudiesRunner();
   useTelemetryRunner();
+  useLabRunner();
   return (
     <div className="flex h-full flex-col">
       <StatusBar />
+      <LabBanner />
       <div className="relative flex min-h-0 flex-1">
         <nav aria-label="Main" className="flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white dark:bg-(--surface-sidebar)">
           <div className="flex-1 space-y-4 overflow-y-auto px-2 py-3">
@@ -80,6 +89,7 @@ export function Layout() {
                         {item.icon}
                         <span className="flex-1">{item.label}</span>
                         {item.to === "/overview" && <NavAlarmCount />}
+                        {item.to === "/lab" && <NavLabState />}
                       </Link>
                     </li>
                   ))}
@@ -112,5 +122,12 @@ function NavAlarmCount() {
   const n = useTelemetry((s) => s.alarms.filter((a) => a.severity === "critical").length);
   const unacked = useTelemetry((s) => s.alarms.some((a) => a.severity === "critical" && !a.acked));
   if (!n) return null;
-  return <span className={`rounded bg-red-600 px-1.5 text-[10px] font-semibold tabular text-white dark:bg-red-500 ${unacked ? "scada-blink" : ""}`}>{n}</span>;
+  return <span className={`rounded bg-red-600 px-1.5 text-[10px] font-semibold tabular text-[#fff] dark:bg-red-500 ${unacked ? "scada-blink" : ""}`}>{n}</span>;
+}
+
+function NavLabState() {
+  const on = useLab((s) => !!s.snapshot);
+  const running = useLab((s) => s.status === "running");
+  if (!on) return null;
+  return <span className={`rounded bg-violet-600 px-1.5 text-[10px] font-semibold text-[#fff] ${running ? "scada-blink" : ""}`}>{running ? "RUN" : "ON"}</span>;
 }

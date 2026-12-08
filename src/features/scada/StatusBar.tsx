@@ -123,7 +123,7 @@ export function StatusBar() {
           aria-expanded={panel === "alarms"}
         >
           <Bell className={cn("size-4", unackedCrit ? "scada-blink text-red-600 dark:text-red-400" : "text-slate-500")} />
-          <span className={cn("rounded px-1.5 py-0.5 font-mono tabular text-white", crit.length ? "bg-red-600 dark:bg-red-500" : "bg-slate-400")}>{crit.length}</span>
+          <span className={cn("rounded px-1.5 py-0.5 font-mono tabular text-[#fff]", crit.length ? "bg-red-600 dark:bg-red-500" : "bg-slate-400")}>{crit.length}</span>
           <span className={cn("rounded px-1.5 py-0.5 font-mono tabular", warn.length ? "bg-amber-500 text-amber-950 dark:text-[#1d1610]" : "bg-slate-200 text-slate-600", unackedWarn && !unackedCrit && "scada-blink")}>
             {warn.length}
           </span>

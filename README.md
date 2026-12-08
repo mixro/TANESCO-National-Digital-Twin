@@ -98,6 +98,14 @@ There is no SCADA feed, so the "live" readings are **simulated**: the latest loa
 
 Details: [docs/SCADA_VIEW.md](docs/SCADA_VIEW.md).
 
+## What Phase 9 adds: simulation lab
+
+- **Simulation lab** (`/lab`): eleven predefined scenarios (JNHPP trip, Kinyerezi I trip, drought, evening peak surge, 400 kV Iringa–Dodoma trip, Chalinze transformer failure, Tagamenda busbar fault with and without busbar protection, Ubungo–Kinyerezi line fault, Kenya import loss and a cascading outage) and a panel to inject your own events: trip or restore any line, transformer or generator, a busbar or line fault, a demand change, a fuel derate, an exchange schedule, an interconnector trip, or overload protection on or off.
+- Events act on the shared twin, so the map, overview, status bar, single-line diagrams, tables, alarms and event log all respond. Faults run the Estimated protection model; generation, import and demand steps replay the frequency model; load shedding and collapse feed back into the load flow; with overload protection on, overloaded lines and transformers trip and cascades develop.
+- A violet banner on every page shows that the lab has disturbed the system, with Stop and **Reset to normal** (restores the inputs from before the first lab event).
+
+Details: [docs/SIMULATION_LAB.md](docs/SIMULATION_LAB.md).
+
 ## Honesty rules for the data
 
 - Nothing is invented. Values come from the EWURA annexes as printed; see [DATA_SOURCES.md](DATA_SOURCES.md).
@@ -157,15 +165,16 @@ src/
   features/distribution   region explorer page and feeder map geometry
   features/dynamics       frequency response and interconnections pages
   features/scada          status bar, alarm panel and ticker, system overview page
+  features/lab            simulation lab page and lab banner
   sim/                    pure TS: topology.ts (buses per kV, transformers, shunts), powerflow.ts (DC + AC NR), network.ts (model build, dispatch, islands), contingency.ts,
                           shortcircuit.ts (IEC 60909-style), distribution.ts (synthetic feeders, radial load flow, feeder faults),
                           distributionStats.ts (published statistics, region table), protection.ts (relays, fault clearing),
-                          frequency.ts (aggregate frequency response), interconnections.ts, telemetry.ts (simulated live readings, alarms, trends),
+                          frequency.ts (aggregate frequency response), interconnections.ts, telemetry.ts (simulated live readings, alarms, trends), lab.ts (scenarios and events),
                           worker.ts and studiesWorker.ts
 scripts/validation/       pandapower script that produces the short-circuit test fixture
   components/ui           badge, button
   components/scada        sparkline, live badge, severity styles
-tests/                    Vitest: data, IEEE 14-bus load flow, national model, single-line layout, N-1, short circuit (pandapower fixture), synthetic distribution, protection, frequency response, cross-border exchange, simulated telemetry and alarms
+tests/                    Vitest: data, IEEE 14-bus load flow, national model, single-line layout, N-1, short circuit (pandapower fixture), synthetic distribution, protection, frequency response, cross-border exchange, simulated telemetry and alarms, simulation lab scenarios
 ```
 
 ## Roadmap
@@ -177,8 +186,9 @@ tests/                    Vitest: data, IEEE 14-bus load flow, national model, s
 5. **Phase 5:** one bus per voltage level, Estimated transformers with tap changers, capacitor banks and switchable line reactors.
 6. **Phase 6:** synthetic 33 kV and 11 kV feeders by region with loading, faults, outages and placeholder reliability indices.
 7. **Phase 7:** Estimated protection with fault-clearing sequences, aggregate frequency response with load shedding, and international interconnections with simulated exchange.
-8. **Phase 8 (this release):** control-room view: simulated live readings, alarms and event log, system overview, moving power flow on the map and diagrams.
-9. **Next:** real SCADA integration needs TANESCO data and a backend (only `src/data/api.ts` and `src/state/telemetry.ts` would change). Before that: the Grid Code's own load-shedding schedule, single-phase faults and earth-fault protection, regional SAIFI/SAIDI from EWURA's charts, generator reactive limits.
+8. **Phase 8:** control-room view: simulated live readings, alarms and event log, system overview, moving power flow on the map and diagrams.
+9. **Phase 9 (this release):** simulation lab with predefined scenarios and event injection acting on the whole twin.
+10. **Next:** real SCADA integration needs TANESCO data and a backend (only `src/data/api.ts` and `src/state/telemetry.ts` would change). Before that: the Grid Code's own load-shedding schedule, single-phase faults and earth-fault protection, regional SAIFI/SAIDI from EWURA's charts, generator reactive limits.
 
 A FastAPI + PostGIS backend can replace the static files later by changing `src/data/api.ts` only.
 
