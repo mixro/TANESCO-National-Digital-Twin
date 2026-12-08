@@ -3,12 +3,12 @@ import { Layout } from "./Layout";
 import { MapPage } from "@/routes/MapPage";
 import { TablePage } from "@/routes/TablePage";
 import { AboutPage } from "@/routes/AboutPage";
-import { PLACEHOLDERS, PlaceholderPage } from "@/routes/PlaceholderPage";
 import { LinesTable, PlantsTable, SubstationsTable } from "@/features/tables/AssetTables";
 import { LoadFlowPage } from "@/features/simulation/LoadFlowPage";
 import { SingleLinePage } from "@/features/sld/SingleLinePage";
 import { ContingencyPage } from "@/features/studies/ContingencyPage";
 import { FaultPage } from "@/features/studies/FaultPage";
+import { DistributionPage } from "@/features/distribution/DistributionPage";
 
 const rootRoute = createRootRoute({ component: Layout });
 
@@ -85,9 +85,13 @@ const faultRoute = createRoute({
 
 const aboutRoute = createRoute({ getParentRoute: () => rootRoute, path: "/about", component: AboutPage });
 
-const placeholderRoutes = Object.entries(PLACEHOLDERS).map(([path, p]) =>
-  createRoute({ getParentRoute: () => rootRoute, path: `/${path}`, component: () => <PlaceholderPage p={p} /> }),
-);
+const distributionRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/distribution",
+  validateSearch: (s: Record<string, unknown>): { region?: string } =>
+    typeof s.region === "string" && s.region ? { region: s.region } : {},
+  component: DistributionPage,
+});
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
@@ -100,7 +104,7 @@ const routeTree = rootRoute.addChildren([
   contingencyRoute,
   faultRoute,
   aboutRoute,
-  ...placeholderRoutes,
+  distributionRoute,
 ]);
 
 // Hash history keeps deep links working on any static host (GitHub Pages, Netlify, …).

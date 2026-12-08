@@ -1,7 +1,7 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
-type Variant = "default" | "outline" | "verified" | "published" | "estimated" | "simulated" | "unknown" | "approximate";
+type Variant = "default" | "outline" | "verified" | "published" | "estimated" | "simulated" | "unknown" | "approximate" | "synthetic";
 
 const VARIANTS: Record<Variant, string> = {
   default: "bg-slate-900 text-white border-transparent",
@@ -12,6 +12,7 @@ const VARIANTS: Record<Variant, string> = {
   simulated: "bg-violet-100 text-violet-800 border-violet-200",
   unknown: "bg-slate-100 text-slate-500 border-slate-200",
   approximate: "bg-orange-50 text-orange-800 border-orange-200 border-dashed",
+  synthetic: "bg-teal-50 text-teal-800 border-teal-300 border-dashed",
 };
 
 export function Badge({ variant = "default", className, ...props }: HTMLAttributes<HTMLSpanElement> & { variant?: Variant }) {

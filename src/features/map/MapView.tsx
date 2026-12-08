@@ -13,8 +13,14 @@ import { LOADING_STOPS, OUT_OF_SERVICE_COLOR } from "@/features/simulation/loadi
 import { KV_LEVELS } from "@/schemas/assets";
 import { useStudies } from "@/state/studies";
 import { OUTCOME_COLOR } from "@/features/studies/outcomes";
+import { useDistribution } from "@/state/distribution";
+import { feederCoords, feederSectionsGeo, transformerPointsGeo } from "@/features/distribution/distGeo";
 
-const INTERACTIVE = ["substations", "plants", "nodes", ...KV_LEVELS.map((kv) => `lines-${kv}`), "flow-arrows"];
+/** Synthetic distribution appears only when zoomed in: feeders from zoom 8, transformer clusters from 10. */
+export const FEEDER_MINZOOM = 8;
+export const DT_MINZOOM = 10;
+
+const INTERACTIVE = ["substations", "plants", "nodes", ...KV_LEVELS.map((kv) => `lines-${kv}`), "flow-arrows", "dist-feeders", "dist-transformers"];
 
 const kvColor: ExpressionSpecification = [
   "match",
@@ -75,6 +81,9 @@ export function MapView() {
   const n1On = colourByN1 && !!n1;
   const flowOn = colourByLoading && !!simResult && !n1On;
   const linesData = useMemo(() => (lines ? flowLines(lines, simResult, n1) : undefined), [lines, simResult, n1]);
+  const dist = useDistribution();
+  const feedersGeo = useMemo(() => (dist.net && layers.feeders ? feederSectionsGeo(dist.net, dist.result) : undefined), [dist.net, dist.result, layers.feeders]);
+  const dtGeo = useMemo(() => (dist.net && layers.feeders ? transformerPointsGeo(dist.net, dist.result) : undefined), [dist.net, dist.result, layers.feeders]);
   const arrows = useMemo(() => (lines && flowOn ? flowArrows(lines, simResult) : undefined), [lines, simResult, flowOn]);
 
   // id -> list of coordinates, for flying to the selection
@@ -91,11 +100,17 @@ export function MapView() {
     return m;
   }, [substations, plants, nodes, lines]);
 
+  // Fly to the selection on explicit focus requests. A feeder may only exist once the synthetic network is
+  // generated, so a request waits until its coordinates are known, and each request is handled once.
+  const handledFocus = useRef(0);
+  const [mapLoaded, setMapLoaded] = useState(false);
+  const hasNet = !!dist.net;
   useEffect(() => {
-    if (!focusTick || !selectedId) return;
-    const pts = positions.get(selectedId);
+    if (!focusTick || !selectedId || handledFocus.current === focusTick) return;
+    const pts = selectedId.startsWith("FD-") && dist.net ? feederCoords(dist.net, selectedId) : positions.get(selectedId);
     const map = mapRef.current;
-    if (!pts || !map) return;
+    if (!pts?.length || !map) return;
+    handledFocus.current = focusTick;
     if (pts.length === 1) {
       map.flyTo({ center: pts[0], zoom: Math.max(map.getZoom(), 7.5), duration: 900 });
     } else {
@@ -106,12 +121,12 @@ export function MapView() {
           [Math.min(...lons), Math.min(...lats)],
           [Math.max(...lons), Math.max(...lats)],
         ],
-        { padding: 120, duration: 900, maxZoom: 10 },
+        { padding: 120, duration: 900, maxZoom: selectedId.startsWith("FD-") ? 11.5 : 10 },
       );
     }
-    // only react to explicit focus requests
+    // only react to explicit focus requests, and to the data a pending request is waiting for
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusTick]);
+  }, [focusTick, hasNet, positions, mapLoaded]);
 
   const onClick = (e: MapLayerMouseEvent) => {
     const f = e.features?.[0];
@@ -140,6 +155,7 @@ export function MapView() {
       mapStyle={basemap.style}
       interactiveLayerIds={INTERACTIVE}
       onClick={onClick}
+      onLoad={() => setMapLoaded(true)}
       onMouseEnter={() => setCursor("pointer")}
       onMouseLeave={() => setCursor("")}
       cursor={cursor}
@@ -218,6 +234,62 @@ export function MapView() {
             layout={{ "line-cap": "round", "line-join": "round" }}
             paint={{ "line-color": loadingColorExpr, "line-width": 2.6 }}
           />
+        </Source>
+      )}
+
+      {feedersGeo && (
+        <Source id="dist-feeders" type="geojson" data={feedersGeo}>
+          <Layer
+            id="dist-feeders"
+            type="line"
+            minzoom={FEEDER_MINZOOM}
+            layout={{ "line-cap": "round", "line-join": "round" }}
+            paint={{
+              "line-color": loadingColorExpr,
+              "line-width": ["interpolate", ["linear"], ["zoom"], FEEDER_MINZOOM, ["case", ["get", "trunk"], 1.2, 0.7], 12, ["case", ["get", "trunk"], 3, 1.6]],
+              "line-opacity": ["case", ["==", ["get", "state"], "on"], 0.85, 0.5],
+              "line-dasharray": [2, 1],
+            }}
+          />
+          <Layer
+            id="dist-feeders-selected"
+            type="line"
+            minzoom={FEEDER_MINZOOM}
+            filter={["==", ["get", "id"], sel]}
+            paint={{ "line-color": c.ink, "line-width": 5, "line-opacity": 0.3 }}
+          />
+        </Source>
+      )}
+      {dtGeo && (
+        <Source id="dist-transformers" type="geojson" data={dtGeo}>
+          <Layer
+            id="dist-transformers"
+            type="circle"
+            minzoom={DT_MINZOOM}
+            paint={{
+              "circle-radius": ["interpolate", ["linear"], ["zoom"], DT_MINZOOM, 2.5, 13, 5],
+              "circle-color": ["case", ["==", ["get", "state"], "on"], "#0d9488", OUT_OF_SERVICE_COLOR],
+              "circle-stroke-color": c.markerStroke,
+              "circle-stroke-width": 1,
+            }}
+          />
+          {basemap.online && (
+            <Layer
+              id="dist-transformers-label"
+              type="symbol"
+              minzoom={11}
+              layout={{
+                visibility: vis(labels),
+                "text-field": ["concat", ["get", "label"], " kVA"],
+                "text-font": ["Noto Sans Regular"],
+                "text-size": 10,
+                "text-offset": [0, 0.9],
+                "text-anchor": "top",
+                "text-optional": true,
+              }}
+              paint={{ "text-color": c.label, "text-halo-color": c.halo, "text-halo-width": 1.2 }}
+            />
+          )}
         </Source>
       )}
 

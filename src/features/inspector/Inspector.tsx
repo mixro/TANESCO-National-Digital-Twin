@@ -14,12 +14,16 @@ import { useSim } from "@/state/sim";
 import { loadingColor } from "@/features/simulation/loading";
 import { useStudies } from "@/state/studies";
 import { OUTCOME_COLOR, OUTCOME_LABEL } from "@/features/studies/outcomes";
+import { useDistribution, useDistScenario } from "@/state/distribution";
+import { feederFault, CONDUCTORS } from "@/sim/distribution";
+import { regionByCode } from "@/sim/distributionStats";
 
 export function Inspector() {
   const selectedId = useUi((s) => s.selectedId);
   const select = useUi((s) => s.select);
   const index = useAssetIndex();
   const asset = selectedId ? index.get(selectedId) : undefined;
+  const isFeeder = !!selectedId?.startsWith("FD-");
 
   if (!selectedId) return null;
 
@@ -31,9 +35,9 @@ export function Inspector() {
       <header className="flex items-start justify-between gap-2 border-b border-slate-200 px-4 py-3">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-            {asset ? KIND_LABEL[asset.kind] : "Asset"}
+            {asset ? KIND_LABEL[asset.kind] : isFeeder ? "Distribution feeder (synthetic)" : "Asset"}
           </p>
-          <h2 className="truncate text-lg font-semibold leading-tight">{asset ? asset.name : selectedId}</h2>
+          <h2 className="truncate text-lg font-semibold leading-tight">{asset ? asset.name : isFeeder ? <FeederName id={selectedId} /> : selectedId}</h2>
           <p className="mt-0.5 font-mono text-[11px] text-slate-500">{selectedId}</p>
         </div>
         <Button variant="ghost" aria-label="Close inspector" onClick={() => select(null)}>
@@ -41,12 +45,14 @@ export function Inspector() {
         </Button>
       </header>
       <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 text-sm">
-        {!asset && <p className="text-slate-500">This asset is not in the dataset.</p>}
+        {!asset && isFeeder && <FeederBody id={selectedId} />}
+        {!asset && !isFeeder && <p className="text-slate-500">This asset is not in the dataset.</p>}
         {asset && asset.kind !== "line" && <OpenSld id={asset.id} />}
         {asset && asset.kind !== "line" && asset.kind !== "plant" && <BusSim id={asset.id} kv={asset.kind === "substation" ? asset.voltagesKv[0] : undefined} />}
         {asset?.kind === "line" && <LineSim l={asset} />}
         {asset?.kind === "plant" && <PlantSim p={asset} />}
         {asset && <StudiesSection id={asset.id} kind={asset.kind} />}
+        {asset?.kind === "substation" && <SubstationFeeders s={asset} />}
         {asset?.kind === "substation" && <SubstationBody s={asset} />}
         {asset?.kind === "line" && <LineBody l={asset} />}
         {asset?.kind === "plant" && <PlantBody p={asset} />}
@@ -515,3 +521,120 @@ function PlantSim({ p }: { p: Plant }) {
 }
 
 export type { Asset };
+
+// ---------- synthetic distribution feeders ----------
+
+function FeederName({ id }: { id: string }) {
+  const { net } = useDistribution();
+  return <>{net?.byId.get(id)?.name ?? id}</>;
+}
+
+function FeederBody({ id }: { id: string }) {
+  const { net, result, reliability, supplies } = useDistribution();
+  const tripped = useDistScenario((s) => s.tripped.includes(id));
+  const fault = useDistScenario((s) => s.fault);
+  const toggleTrip = useDistScenario((s) => s.toggleTrip);
+  const setFault = useDistScenario((s) => s.setFault);
+  const select = useUi((s) => s.select);
+  const f = net?.byId.get(id);
+  if (!net) return <p className="text-slate-500">Generating the distribution network…</p>;
+  if (!f) return <p className="text-slate-500">This feeder is not in the synthetic network.</p>;
+  const r = result?.feeders.get(id);
+  const rel = reliability?.feeder.get(id);
+  const supply = supplies?.get(f.sub);
+  const faultSec = fault ? f.sections.find((s) => s.id === fault) : undefined;
+  const ff = faultSec ? feederFault(f, faultSec.id, supply) : null;
+  return (
+    <>
+      <p className="rounded-md border border-dashed border-teal-300 bg-teal-50 px-3 py-2 text-xs text-teal-800">
+        Generated from published totals and typical design values. Not a real route or a real asset.
+      </p>
+      <Section title="Feeder">
+        <Row label="Grid substation">
+          <button className="text-sky-700 hover:underline" onClick={() => select(f.sub, { focus: true })}>
+            {f.subName}
+          </button>
+        </Row>
+        <Row label="Region">
+          <Link to="/distribution" search={{ region: f.region }} className="text-sky-700 hover:underline">
+            {regionByCode.get(f.region)?.name ?? f.region}
+          </Link>
+        </Row>
+        <Row label="Voltage">{f.kv} kV</Row>
+        <Row label="Length">{fmt(f.lengthKm)} km in {f.sections.length} sections</Row>
+        <Row label="Trunk conductor">{CONDUCTORS.trunk.name}</Row>
+        <Row label="Rating">{fmt(f.ratingMva, 1)} MVA</Row>
+        <Row label="Recloser">{f.recloserAt !== null ? `At the start of section ${f.recloserAt + 1}` : "None"}</Row>
+        <Row label="Distribution transformers">{fmt(f.transformers)}</Row>
+        <Row label="Customers">{fmt(f.customers)}</Row>
+        <Row label="Peak load (published × share)">{fmt(f.peakMva, 1)} MVA</Row>
+      </Section>
+      <Section title="Load flow">
+        {r ? (
+          <>
+            <Row label="State">{r.state === "on" ? "In service" : r.state === "tripped" ? "Tripped" : r.state === "faulted" ? "Faulted section isolated" : "No supply from grid"}</Row>
+            <Row label="Load">{fmt(r.pMw, 2)} MW · {fmt(r.qMvar, 2)} MVAr</Row>
+            <Row label="Highest section loading">
+              <span className="inline-block size-2 rounded-full" style={{ background: loadingColor(r.maxLoadingPct) }} />
+              {fmt(r.maxLoadingPct)}%
+            </Row>
+            <Row label="Busbar voltage">{r.vSend !== null ? `${fmt(r.vSend, 3)} pu` : "—"}</Row>
+            <Row label="Lowest voltage">{r.minVm !== null ? `${fmt(r.minVm, 3)} pu` : "—"}</Row>
+            <Row label="Losses">{fmt(r.lossesKw)} kW</Row>
+            {r.customersOff > 0 && <Row label="Customers off">{fmt(r.customersOff)}</Row>}
+          </>
+        ) : (
+          <p className="text-slate-500">Waiting for the load flow…</p>
+        )}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button variant="outline" className="h-7 px-2 text-xs" onClick={() => toggleTrip(id)}>
+            {tripped ? "Restore feeder" : "Trip feeder"}
+          </Button>
+          <select
+            aria-label="Fault on this feeder"
+            className="h-7 rounded-md border border-slate-300 bg-white px-1 text-xs text-slate-700"
+            value={faultSec?.id ?? ""}
+            onChange={(e) => setFault(e.target.value || null)}
+          >
+            <option value="">{faultSec ? "Clear fault" : "Fault at…"}</option>
+            {f.sections.map((s) => (
+              <option key={s.id} value={s.id}>
+                Section {s.idx + 1} · {s.trunk ? "trunk" : "spur"} · {fmt(s.lengthKm, 1)} km
+              </option>
+            ))}
+          </select>
+        </div>
+        {ff && (
+          <p className="mt-2 text-xs text-slate-600">
+            Fault current {ff.ikKa !== null ? `${fmt(ff.ikKa, 2)} kA` : "unknown"}; the {ff.device === "recloser" ? "recloser" : "feeder breaker"} trips{" "}
+            {fmt(ff.customersAtTrip)} customers, {fmt(ff.customersAfterSwitching)} stay off until repair.
+          </p>
+        )}
+      </Section>
+      {rel && (
+        <Section title="Reliability (placeholder)">
+          <Row label="SAIFI" badge={<Badge variant="synthetic">Synthetic</Badge>}>{fmt(rel.saifi, 1)}</Row>
+          <Row label="SAIDI">{fmt(rel.saidi)} min</Row>
+        </Section>
+      )}
+    </>
+  );
+}
+
+function SubstationFeeders({ s }: { s: Substation }) {
+  const { net, result } = useDistribution();
+  const fs = net?.bySub.get(s.id) ?? [];
+  if (!fs.length) return null;
+  const off = fs.filter((f) => (result?.feeders.get(f.id)?.state ?? "on") !== "on").length;
+  return (
+    <Section title="Distribution (synthetic)">
+      <p className="text-slate-600">
+        {fs.filter((f) => f.kv === 33).length} × 33 kV and {fs.filter((f) => f.kv === 11).length} × 11 kV feeders,{" "}
+        {fmt(fs.reduce((a, f) => a + f.customers, 0))} customers{off ? `, ${off} out of service` : ""}.
+      </p>
+      <Link to="/distribution" search={{ region: s.region }} className="mt-1 inline-block text-xs text-sky-700 hover:underline">
+        Open in the region explorer →
+      </Link>
+    </Section>
+  );
+}

@@ -46,8 +46,8 @@ const NAV: { title: string; items: NavItem[] }[] = [
     ],
   },
   {
-    title: "Coming next",
-    items: [{ to: "/distribution", label: "Distribution networks", icon: <Waypoints className="size-4" />, soon: "Later" }],
+    title: "Phase 6 · Distribution",
+    items: [{ to: "/distribution", label: "Region explorer", icon: <Waypoints className="size-4" /> }],
   },
 ];
 
@@ -67,7 +67,7 @@ export function Layout() {
             <Network className="size-6 text-sky-700 dark:text-[#22d3ee]" />
             <div>
               <p className="text-sm font-semibold leading-tight">Tanzania Grid Twin</p>
-              <p className="text-[11px] text-slate-500">V1 · transmission</p>
+              <p className="text-[11px] text-slate-500">V1 · transmission and distribution</p>
             </div>
           </div>
           <div className="flex-1 space-y-4 overflow-y-auto px-2 py-3">

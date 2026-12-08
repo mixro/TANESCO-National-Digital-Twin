@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Asset } from "@/schemas/assets";
-import { useAssets } from "./api";
+import { useAssets, useGeo } from "./api";
 import { buildTopology } from "@/sim/topology";
 
 /** id -> asset lookup across every asset type. */
@@ -27,4 +27,16 @@ export function useNameOf() {
     return m;
   }, [data]);
   return (id: string) => index.get(id)?.name ?? extra.get(id) ?? id;
+}
+
+/** id -> [lon, lat] for substations and nodes (town-level positions). */
+export function usePositions() {
+  const ss = useGeo("substations").data;
+  const nodes = useGeo("nodes").data;
+  return useMemo(() => {
+    const p: Record<string, [number, number]> = {};
+    for (const fc of [ss, nodes])
+      for (const f of fc?.features ?? []) if (f.geometry.type === "Point") p[String(f.properties.id)] = f.geometry.coordinates as [number, number];
+    return p;
+  }, [ss, nodes]);
 }

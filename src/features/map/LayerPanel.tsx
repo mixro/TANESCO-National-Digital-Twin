@@ -96,6 +96,20 @@ export function LayerPanel() {
         Ranked contingency list →
       </Link>
 
+      <h3 className="mb-2 mt-3 flex items-center gap-1.5 border-t border-slate-100 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        Distribution <Badge variant="synthetic">Synthetic</Badge>
+      </h3>
+      <label className="flex cursor-pointer items-center gap-2">
+        <input type="checkbox" checked={layers.feeders} onChange={() => toggle("feeders")} className="accent-slate-800" />
+        33 kV and 11 kV feeders
+      </label>
+      <p className="mt-1 text-xs text-slate-500">
+        Generated, <strong>not real routes</strong>. Feeders appear from zoom 8, transformer clusters from zoom 10, coloured by loading.
+      </p>
+      <Link to="/distribution" className="mt-1 inline-block text-xs text-sky-700 hover:underline">
+        Region explorer →
+      </Link>
+
       <h3 className="mb-2 mt-3 border-t border-slate-100 pt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Transmission lines</h3>
       <ul className="space-y-1">
         {VOLTAGE.map((v) => (
