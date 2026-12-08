@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn, fmt } from "@/lib/utils";
 import { useSim } from "@/state/sim";
+import { useLive } from "@/state/telemetry";
 import { Stat } from "@/features/simulation/LoadFlowPage";
 import { loadingColor } from "@/features/simulation/loading";
 import { INTERCONNECTIONS, type Interconnection, type InterconnectionStatus } from "@/sim/interconnections";
@@ -64,7 +65,7 @@ export function InterconnectionsPage() {
 }
 
 function Card({ ic, mw, onSet }: { ic: Interconnection; mw: number; onSet: (point: string, mw: number) => void }) {
-  const result = useSim((s) => s.result);
+  const result = useLive();
   const line = ic.model?.line ? result?.lines[ic.model.line] : undefined;
   return (
     <section className="rounded-lg border border-slate-200 bg-white p-4">

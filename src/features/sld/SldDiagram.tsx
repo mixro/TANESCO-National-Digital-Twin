@@ -57,6 +57,26 @@ function Isolator({ x, y, closed, color }: { x: number; y: number; closed: boole
   );
 }
 
+/** Moving dashes along a conductor, in the direction of power flow (from x1,y1 to x2,y2). Faster when more loaded. */
+function FlowDash({ x1, y1, x2, y2, loadingPct }: { x1: number; y1: number; x2: number; y2: number; loadingPct?: number | null }) {
+  const pct = loadingPct ?? 40;
+  const secs = Math.max(0.45, 1.8 - pct / 70);
+  return (
+    <line
+      x1={x1}
+      y1={y1}
+      x2={x2}
+      y2={y2}
+      stroke="var(--sld-flow)"
+      strokeOpacity={0.9}
+      strokeWidth={2}
+      strokeLinecap="round"
+      className="sld-flow pointer-events-none"
+      style={{ ["--flow-s" as string]: `${secs.toFixed(2)}s` }}
+    />
+  );
+}
+
 function FlowLabel({ x, y, bay }: { x: number; y: number; bay: Bay }) {
   if (bay.pOutMw === null) return null;
   const mw = Math.abs(bay.pOutMw);
@@ -68,7 +88,7 @@ function FlowLabel({ x, y, bay }: { x: number; y: number; bay: Bay }) {
         {out ? "▲" : "▼"} {fmt(mw, 1)} MW
       </text>
       {bay.kind === "line" && bay.loadingPct !== null && (
-        <text x={x + 12} y={y + 14} fill={color}>
+        <text x={x + 12} y={y + 14} fill={color} className={bay.loadingPct > 100 ? "scada-blink" : undefined} fontWeight={bay.loadingPct > 100 ? 700 : undefined}>
           {fmt(bay.loadingPct)}%
         </text>
       )}
@@ -101,6 +121,13 @@ function BayAbove({ bay, busY, color, selected, onBreaker, onSelect, kv }: { bay
       <line x1={x} y1={busY} x2={x} y2={yIso + 8} stroke={stroke} strokeWidth={2} />
       <Isolator x={x} y={yIso} closed={bay.closed} color={stroke} />
       <line x1={x} y1={yIso - 8} x2={x} y2={yBrk + BREAKER / 2} stroke={stroke} strokeWidth={2} />
+      <line x1={x} y1={yBrk - BREAKER / 2} x2={x} y2={yEnd} stroke={stroke} strokeWidth={2} strokeDasharray={dash} />
+      {live && bay.pOutMw !== null && Math.abs(bay.pOutMw) >= 0.5 &&
+        (bay.pOutMw > 0 ? (
+          <FlowDash x1={x} y1={busY} x2={x} y2={yEnd} loadingPct={bay.loadingPct} />
+        ) : (
+          <FlowDash x1={x} y1={yEnd} x2={x} y2={busY} loadingPct={bay.loadingPct} />
+        ))}
       <Breaker
         x={x}
         y={yBrk}
@@ -115,7 +142,6 @@ function BayAbove({ bay, busY, color, selected, onBreaker, onSelect, kv }: { bay
           {relayTag(bay.kind, kv)}
         </text>
       )}
-      <line x1={x} y1={yBrk - BREAKER / 2} x2={x} y2={yEnd} stroke={stroke} strokeWidth={2} strokeDasharray={dash} />
       {bay.kind === "gen" ? (
         <g>
           <circle cx={x} cy={yEnd - 16} r={16} fill="var(--sld-bg)" stroke={stroke} strokeWidth={2} />
@@ -214,6 +240,7 @@ function LoadBay({ bay, busY, color }: { bay: Bay; busY: number; color: string }
       <line x1={x} y1={busY} x2={x} y2={busY + 26} stroke={stroke} strokeWidth={2} />
       <Isolator x={x} y={busY + 34} closed color={stroke} />
       <line x1={x} y1={busY + 42} x2={x} y2={busY + 92} stroke={stroke} strokeWidth={2} />
+      {bay.energised && (bay.pOutMw ?? 0) >= 0.5 && <FlowDash x1={x} y1={busY} x2={x} y2={busY + 92} />}
       <path d={`M ${x - 10} ${busY + 92} L ${x + 10} ${busY + 92} L ${x} ${busY + 108} Z`} fill={stroke} />
       <text x={x} y={busY + 126} textAnchor="middle" fontSize={12} fontWeight={600} className="fill-slate-800">
         {bay.label}
@@ -234,7 +261,7 @@ export function SldDiagram({ model, selectedId, onBreaker, onSelect }: Props) {
   // null = fit to the panel width
   const [zoom, setZoom] = useState<number | null>(null);
   return (
-    <div className="relative rounded-lg border border-slate-200 bg-white [--sld-bg:#ffffff] dark:[--sld-bg:#121821]">
+    <div className="relative rounded-lg border border-slate-200 bg-white [--sld-bg:#ffffff] [--sld-flow:#ffffff] dark:[--sld-bg:#121821] dark:[--sld-flow:#e6edf3]">
       <div className="absolute right-2 top-2 z-10 flex gap-1">
         {[
           { icon: Minus, label: "Zoom out", f: () => setZoom((z) => Math.max(0.4, (z ?? 1) - 0.15)) },
@@ -266,6 +293,12 @@ export function SldDiagram({ model, selectedId, onBreaker, onSelect }: Props) {
             return (
               <g key={t.key}>
                 <line x1={t.x} y1={t.yTop} x2={t.x} y2={t.yTop + 30} stroke={color} strokeWidth={2} />
+                {live && t.pDownMw !== null && Math.abs(t.pDownMw) >= 0.5 &&
+                  (t.pDownMw >= 0 ? (
+                    <FlowDash x1={t.x} y1={t.yTop} x2={t.x} y2={t.yBottom} loadingPct={t.loadingPct} />
+                  ) : (
+                    <FlowDash x1={t.x} y1={t.yBottom} x2={t.x} y2={t.yTop} loadingPct={t.loadingPct} />
+                  ))}
                 <Breaker x={t.x} y={t.yTop + 40} closed={closed} interactive={!!t.switchId} onClick={toggle} title={title} />
                 {t.switchId && (
                   <text x={t.x - 12} y={t.yTop + 44} fontSize={9} textAnchor="end" className="fill-violet-800 font-mono">
@@ -291,7 +324,7 @@ export function SldDiagram({ model, selectedId, onBreaker, onSelect }: Props) {
                   </text>
                 )}
                 {t.loadingPct != null && (
-                  <text x={t.x + 28} y={mid + 40} fontSize={11} fill={loadingColor(t.loadingPct)} className="font-mono">
+                  <text x={t.x + 28} y={mid + 40} fontSize={11} fill={loadingColor(t.loadingPct)} className={t.loadingPct > 100 ? "scada-blink font-mono" : "font-mono"}>
                     {fmt(t.loadingPct)}% loaded
                   </text>
                 )}
@@ -329,7 +362,7 @@ export function SldDiagram({ model, selectedId, onBreaker, onSelect }: Props) {
                   {lv.label ?? (lv.kv ? `${lv.kv} kV bus` : "Bus (voltage not known)")}
                 </text>
                 {lv.vm !== null && lv.kv && (
-                  <text x={lv.x0} y={lv.y + 37} fontSize={11} className={lv.vm < 0.9 || lv.vm > 1.1 ? "fill-amber-600 font-mono" : "fill-slate-500 font-mono"}>
+                  <text x={lv.x0} y={lv.y + 37} fontSize={11} className={lv.vm < 0.9 || lv.vm > 1.1 ? "scada-blink fill-red-600 font-mono font-semibold" : lv.vm < 0.95 || lv.vm > 1.05 ? "fill-amber-600 font-mono" : "fill-slate-500 font-mono"}>
                     {fmt(lv.vm, 3)} pu · {fmt(lv.vm * lv.kv, 1)} kV
                   </text>
                 )}

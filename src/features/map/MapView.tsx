@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Map, { Layer, NavigationControl, ScaleControl, Source, type MapLayerMouseEvent, type MapRef } from "react-map-gl/maplibre";
 import type { ExpressionSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { useGeo } from "@/data/api";
+import { useGeo, type GeoFC } from "@/data/api";
 import { useUi } from "@/state/ui";
 import { FUEL_COLORS, KV_COLORS, MAP_THEME, TZ_BOUNDS } from "@/lib/grid";
 import { useTheme } from "@/state/theme";
 import { useBasemap } from "./useBasemap";
 import { useSim } from "@/state/sim";
-import { flowArrows, flowLines } from "@/features/simulation/flowGeo";
-import { LOADING_STOPS, OUT_OF_SERVICE_COLOR } from "@/features/simulation/loading";
+import { flowArrows, flowDots, flowLines, flowPaths, preparePaths, type PreparedPath } from "@/features/simulation/flowGeo";
+import { useLive, useTelemetry } from "@/state/telemetry";
+import { LOADING_STOPS, OUT_OF_SERVICE_COLOR, loadingColor } from "@/features/simulation/loading";
 import { KV_LEVELS } from "@/schemas/assets";
 import { useStudies } from "@/state/studies";
 import { OUTCOME_COLOR } from "@/features/studies/outcomes";
@@ -59,6 +60,7 @@ const n1ColorExpr: ExpressionSpecification = [
   OUT_OF_SERVICE_COLOR,
 ] as unknown as ExpressionSpecification;
 
+
 const LINE_WIDTH: Record<number, number> = { 400: 3.2, 220: 2.4, 132: 1.8, 66: 1.2 };
 
 export function MapView() {
@@ -68,13 +70,16 @@ export function MapView() {
   const selectedId = useUi((s) => s.selectedId);
   const focusTick = useUi((s) => s.focusTick);
   const select = useUi((s) => s.select);
+  const theme = useTheme();
+  const c = MAP_THEME[theme];
 
   const substations = useGeo("substations").data;
   const lines = useGeo("lines").data;
   const plants = useGeo("plants").data;
   const nodes = useGeo("nodes").data;
   const regions = useGeo("regions").data;
-  const simResult = useSim((s) => s.result);
+  const simResult = useLive();
+  const alarms = useTelemetry((s) => s.alarms);
   const colourByLoading = useSim((s) => s.colourByLoading);
   const n1 = useStudies((s) => s.n1);
   const colourByN1 = useStudies((s) => s.colourByN1);
@@ -85,6 +90,16 @@ export function MapView() {
   const feedersGeo = useMemo(() => (dist.net && layers.feeders ? feederSectionsGeo(dist.net, dist.result) : undefined), [dist.net, dist.result, layers.feeders]);
   const dtGeo = useMemo(() => (dist.net && layers.feeders ? transformerPointsGeo(dist.net, dist.result) : undefined), [dist.net, dist.result, layers.feeders]);
   const arrows = useMemo(() => (lines && flowOn ? flowArrows(lines, simResult) : undefined), [lines, simResult, flowOn]);
+  const paths = useMemo(() => (lines && flowOn ? flowPaths(lines, simResult) : undefined), [lines, simResult, flowOn]);
+  // Substations with an active alarm get a pulsing ring (worst severity wins).
+  const alarmPoints = useMemo(() => {
+    const sev = new globalThis.Map<string, string>();
+    for (const a of alarms) if (a.element && (a.severity === "critical" || !sev.has(a.element))) sev.set(a.element, a.severity);
+    const features = [...(substations?.features ?? []), ...(plants?.features ?? []), ...(nodes?.features ?? [])]
+      .filter((f) => sev.has(String(f.properties.id)))
+      .map((f) => ({ ...f, properties: { id: f.properties.id, severity: sev.get(String(f.properties.id)) } }));
+    return { type: "FeatureCollection" as const, features };
+  }, [alarms, substations, plants, nodes]);
 
   // id -> list of coordinates, for flying to the selection
   const positions = useMemo(() => {
@@ -128,13 +143,78 @@ export function MapView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusTick, hasNet, positions, mapLoaded]);
 
+  // Moving dots along each line in the direction of flow, and a pulse on alarmed substations, drawn on a 2D
+  // canvas over the map every animation frame. (Restyling MapLibre layers or resetting GeoJSON this often makes
+  // it reload sources continuously, so the animation stays outside the map's own pipeline.)
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const animRef = useRef({ paths, alarmPoints, flowOn, kvs: KV_LEVELS.filter((kv) => layers[`kv${kv}`]) as number[], dot: c.flowDash });
+  animRef.current = { paths, alarmPoints, flowOn, kvs: KV_LEVELS.filter((kv) => layers[`kv${kv}`]), dot: c.flowDash };
+  useEffect(() => {
+    const map = mapRef.current?.getMap();
+    const canvas = canvasRef.current;
+    if (!map || !mapLoaded || !canvas) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let raf = 0;
+    let prepared: { src: GeoFC | undefined; lines: PreparedPath[] } = { src: undefined, lines: [] };
+    const t0 = performance.now();
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      const a = animRef.current;
+      const t = reduced ? 0 : (now - t0) / 1000;
+      const zoom = map.getZoom();
+      if (a.flowOn) {
+        if (a.paths !== prepared.src) prepared = { src: a.paths, lines: preparePaths(a.paths) };
+        const kvs = new Set(a.kvs);
+        const dots = flowDots(prepared.lines.filter((p) => kvs.has(Number(p.props.kv))), t);
+        const zf = Math.min(2, Math.max(0.8, (zoom - 4) / 3));
+        ctx.fillStyle = a.dot;
+        ctx.lineWidth = 1;
+        for (const f of dots.features) {
+          const [lon, lat] = (f.geometry as unknown as { coordinates: [number, number] }).coordinates;
+          const pt = map.project([lon, lat]);
+          if (pt.x < -5 || pt.y < -5 || pt.x > w + 5 || pt.y > h + 5) continue;
+          const kv = Number(f.properties.kv);
+          const r = (kv >= 400 ? 2.9 : kv >= 220 ? 2.5 : 2) * zf;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = loadingColor(Number(f.properties.loading));
+          ctx.stroke();
+        }
+      }
+      const ph = reduced ? 0.35 : (t % 1.6) / 1.6;
+      for (const f of a.alarmPoints.features) {
+        const [lon, lat] = (f.geometry as unknown as { coordinates: [number, number] }).coordinates;
+        const pt = map.project([lon, lat]);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 7 + 20 * ph, 0, Math.PI * 2);
+        ctx.strokeStyle = f.properties.severity === "critical" ? "#ef4444" : "#f59e0b";
+        ctx.globalAlpha = 0.9 * (1 - ph);
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [mapLoaded]);
+
   const onClick = (e: MapLayerMouseEvent) => {
     const f = e.features?.[0];
     select(f ? String(f.properties?.id) : null);
   };
 
-  const theme = useTheme();
-  const c = MAP_THEME[theme];
   const basemap = useBasemap(theme);
   const sel = selectedId ?? "";
   const vis = (on: boolean) => (on ? "visible" : "none") as "visible" | "none";
@@ -211,7 +291,7 @@ export function MapView() {
               paint={{
                 "line-color": n1On ? n1ColorExpr : flowOn ? loadingColorExpr : KV_COLORS[kv],
                 "line-width": ["interpolate", ["linear"], ["zoom"], 5, (LINE_WIDTH[kv] ?? 1) * (flowOn || n1On ? 1.3 : 1), 10, (LINE_WIDTH[kv] ?? 1) * 2.4],
-                "line-dasharray": [4, 2],
+                "line-dasharray": flowOn ? [1, 0] : [4, 2],
                 "line-opacity": flowOn || n1On ? ["case", ["==", ["get", "state"], "on"], 0.95, 0.45] : 0.85,
               }}
             />
@@ -222,8 +302,28 @@ export function MapView() {
             filter={["==", ["get", "id"], sel]}
             paint={{ "line-color": c.ink, "line-width": 6, "line-opacity": 0.35 }}
           />
+          {flowOn && basemap.online && (
+            <Layer
+              id="lines-mw"
+              type="symbol"
+              minzoom={6.6}
+              filter={["all", ["==", ["get", "state"], "on"], ["!=", ["get", "mwLabel"], ""], ["in", ["get", "kv"], ["literal", KV_LEVELS.filter((kv) => layers[`kv${kv}`])]]]}
+              layout={{
+                visibility: vis(labels),
+                "symbol-placement": "line-center",
+                "text-field": ["get", "mwLabel"],
+                "text-font": ["Noto Sans Bold"],
+                "text-size": 10,
+                "text-offset": [0, -0.9],
+                "text-keep-upright": true,
+                "text-optional": true,
+              }}
+              paint={{ "text-color": c.label, "text-halo-color": c.halo, "text-halo-width": 1.6 }}
+            />
+          )}
         </Source>
       )}
+
 
       {arrows && (
         <Source id="flow-arrows" type="geojson" data={arrows}>
@@ -358,6 +458,7 @@ export function MapView() {
         </Source>
       )}
 
+
       {/* selection ring for points; sits on top of everything */}
       {substations && (
         <Source id="selected-point" type="geojson" data={{
@@ -372,6 +473,7 @@ export function MapView() {
         </Source>
       )}
     </Map>
+    <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
     </>
   );
 }

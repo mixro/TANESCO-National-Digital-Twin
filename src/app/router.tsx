@@ -10,6 +10,7 @@ import { ContingencyPage } from "@/features/studies/ContingencyPage";
 import { FaultPage } from "@/features/studies/FaultPage";
 import { DistributionPage } from "@/features/distribution/DistributionPage";
 import { FrequencyPage } from "@/features/dynamics/FrequencyPage";
+import { OverviewPage } from "@/features/scada/OverviewPage";
 import { InterconnectionsPage } from "@/features/dynamics/InterconnectionsPage";
 
 const rootRoute = createRootRoute({ component: Layout });
@@ -18,7 +19,7 @@ const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
   beforeLoad: () => {
-    throw redirect({ to: "/map" });
+    throw redirect({ to: "/overview" });
   },
 });
 
@@ -98,8 +99,11 @@ const distributionRoute = createRoute({
 const frequencyRoute = createRoute({ getParentRoute: () => rootRoute, path: "/frequency", component: FrequencyPage });
 const interconnectionsRoute = createRoute({ getParentRoute: () => rootRoute, path: "/interconnections", component: InterconnectionsPage });
 
+const overviewRoute = createRoute({ getParentRoute: () => rootRoute, path: "/overview", component: OverviewPage });
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
+  overviewRoute,
   mapRoute,
   substationsRoute,
   linesRoute,

@@ -50,6 +50,7 @@ export const MAP_THEME = {
     markerStroke: "#ffffff",
     ink: "#0f172a",
     nodeFill: "#ffffff",
+    flowDash: "#ffffff",
   },
   dark: {
     fallbackBg: "#0b0f14",
@@ -62,5 +63,6 @@ export const MAP_THEME = {
     markerStroke: "#0b0f14",
     ink: "#e6edf3",
     nodeFill: "#121821",
+    flowDash: "#e6edf3",
   },
 } as const;

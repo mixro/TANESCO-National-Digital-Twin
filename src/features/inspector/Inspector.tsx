@@ -11,6 +11,9 @@ import { fmt } from "@/lib/utils";
 import type { Asset, GridNode, Line, Plant, Provenance, SourceRef, Substation, Value } from "@/schemas/assets";
 import { ConfidenceBadge, LocationBadge } from "./ConfidenceBadge";
 import { useSim } from "@/state/sim";
+import { useLive, useTrend } from "@/state/telemetry";
+import { LiveBadge } from "@/components/scada/LiveBadge";
+import { Sparkline } from "@/components/scada/Sparkline";
 import { loadingColor } from "@/features/simulation/loading";
 import { useStudies } from "@/state/studies";
 import { OUTCOME_COLOR, OUTCOME_LABEL } from "@/features/studies/outcomes";
@@ -356,31 +359,38 @@ function StudiesSection({ id, kind }: { id: string; kind: string }) {
   );
 }
 
-function SimSection({ children }: { children: ReactNode }) {
+function SimSection({ children, trend, trendLabel }: { children: ReactNode; trend?: string; trendLabel?: string }) {
   const status = useSim((s) => s.status);
   const result = useSim((s) => s.result);
+  const values = useTrend(trend ?? null);
   if (!result) return null;
   return (
     <section className="rounded-md border border-violet-200 bg-violet-100/40 p-2.5">
       <h3 className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-        Load flow <ConfidenceBadge level="simulated" />
+        Live readings <LiveBadge className="normal-case" label="Simulated" />
         <span className="ml-auto font-normal normal-case text-slate-400">
           {status === "running" ? "solving…" : `${result.methodUsed.toUpperCase()}, ${result.inputs.demandPct}% demand`}
         </span>
       </h3>
+      {trend && values.length > 1 && (
+        <div className="mb-2 rounded border border-violet-200 bg-white px-2 py-1">
+          <p className="text-[10px] text-slate-500">{trendLabel}, last 5 minutes</p>
+          <Sparkline values={values} width={300} height={40} className="w-full text-sky-600" label={`${trendLabel}, last 5 minutes`} />
+        </div>
+      )}
       {children}
     </section>
   );
 }
 
 function LineSim({ l }: { l: Line }) {
-  const r = useSim((s) => s.result?.lines[l.id]);
+  const r = useLive()?.lines[l.id];
   const out = useSim((s) => s.inputs.outages.includes(l.id));
   const toggle = useSim((s) => s.toggleOutage);
   const index = useAssetIndex();
   const fwd = (r?.pFromMw ?? 0) >= 0;
   return (
-    <SimSection>
+    <SimSection trend={r?.loadingPct != null ? `ld:${l.id}` : `p:${l.id}`} trendLabel={r?.loadingPct != null ? "Loading %" : "MW from end"}>
       {r?.energised ? (
         <>
           <Row label="Active power">
@@ -414,13 +424,14 @@ function LineSim({ l }: { l: Line }) {
 }
 
 function BusSim({ id }: { id: string; kv?: number }) {
-  const b = useSim((s) => s.result?.buses[id]);
-  const transformers = useSim((s) => s.result?.transformers);
+  const live = useLive();
+  const b = live?.buses[id];
+  const transformers = live?.transformers;
   const toggle = useSim((s) => s.toggleOutage);
   if (!b) return null;
   const mine = Object.values(transformers ?? {}).filter((t) => t.sub === id);
   return (
-    <SimSection>
+    <SimSection trend={`v:${id}`} trendLabel="Voltage (pu)">
       {b.energised && b.vm !== null ? (
         <>
           {b.levels.map((lv) => (
@@ -496,7 +507,7 @@ function OpenSld({ id }: { id: string }) {
 }
 
 function PlantSim({ p }: { p: Plant }) {
-  const r = useSim((s) => s.result?.plants[p.id]);
+  const r = useLive()?.plants[p.id];
   const out = useSim((s) => s.inputs.plantOutages.includes(p.id));
   const toggle = useSim((s) => s.togglePlant);
   if (!r && !out) return null;
@@ -510,7 +521,7 @@ function PlantSim({ p }: { p: Plant }) {
       </SimSection>
     );
   return (
-    <SimSection>
+    <SimSection trend={`p:${p.id}`} trendLabel="Output MW">
       <Row label="Dispatch">
         {fmt(r.dispatchMw, 1)} <span className="font-normal text-slate-500">MW</span>
       </Row>

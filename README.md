@@ -84,6 +84,20 @@ Details and caveats: [docs/DISTRIBUTION.md](docs/DISTRIBUTION.md).
 
 Details and caveats: [docs/PROTECTION_DYNAMICS.md](docs/PROTECTION_DYNAMICS.md).
 
+## What Phase 8 adds: control-room view with simulated live readings
+
+There is no SCADA feed, so the "live" readings are **simulated**: the latest load flow with small, slowly varying fluctuations (system demand drift plus a separate term per line, transformer, load and plant), refreshed every second. Every live value carries a "Simulated live" label.
+
+- **Control-room shell**: a status bar with system frequency, demand, generation, losses, net exchange, spinning reserve and the most loaded line (each with a short trend), the time in Tanzania (EAT), alarm counters, an event log and a pause button. A footer shows the newest unacknowledged alarm and the disclaimer.
+- **Alarms and events**: alarms are raised from limits on line and transformer loading, busbar voltage, frequency and unserved load, with hysteresis so they do not chatter. Unacknowledged alarms blink until acknowledged. Breaker operations, generator trips and scenario changes go to a time-stamped event log.
+- **System overview** (`/overview`, the new start page): KPI tiles with one-minute change and trends, demand and generation over the last minutes, a frequency trend with the normal band, generation by fuel and plant, the most loaded lines, active alarms and a 400/220 kV busbar voltage board.
+- **Moving power flow**: dots travel along every energised line on the map in the direction of flow (faster when more loaded), and alarmed substations pulse. On the single-line diagrams, dashes move along each bay and transformer, and overloaded or out-of-limit values blink.
+- **Live values everywhere**: the inspector shows live readings with a 5-minute trend; the substation, line and plant tables gain live columns.
+- **Generator trips replay frequency**: switching a plant off (from a diagram or the inspector) replays the Phase 7 frequency-response trace in the live frequency, logs the nadir and any load-shedding stages, then AGC brings it back to 50 Hz.
+- Motion stops for people who ask their system for reduced motion.
+
+Details: [docs/SCADA_VIEW.md](docs/SCADA_VIEW.md).
+
 ## Honesty rules for the data
 
 - Nothing is invented. Values come from the EWURA annexes as printed; see [DATA_SOURCES.md](DATA_SOURCES.md).
@@ -142,13 +156,16 @@ src/
   features/studies        N-1 contingency and fault simulation pages
   features/distribution   region explorer page and feeder map geometry
   features/dynamics       frequency response and interconnections pages
+  features/scada          status bar, alarm panel and ticker, system overview page
   sim/                    pure TS: topology.ts (buses per kV, transformers, shunts), powerflow.ts (DC + AC NR), network.ts (model build, dispatch, islands), contingency.ts,
                           shortcircuit.ts (IEC 60909-style), distribution.ts (synthetic feeders, radial load flow, feeder faults),
                           distributionStats.ts (published statistics, region table), protection.ts (relays, fault clearing),
-                          frequency.ts (aggregate frequency response), interconnections.ts, worker.ts and studiesWorker.ts
+                          frequency.ts (aggregate frequency response), interconnections.ts, telemetry.ts (simulated live readings, alarms, trends),
+                          worker.ts and studiesWorker.ts
 scripts/validation/       pandapower script that produces the short-circuit test fixture
   components/ui           badge, button
-tests/                    Vitest: data, IEEE 14-bus load flow, national model, single-line layout, N-1, short circuit (pandapower fixture), synthetic distribution, protection, frequency response, cross-border exchange
+  components/scada        sparkline, live badge, severity styles
+tests/                    Vitest: data, IEEE 14-bus load flow, national model, single-line layout, N-1, short circuit (pandapower fixture), synthetic distribution, protection, frequency response, cross-border exchange, simulated telemetry and alarms
 ```
 
 ## Roadmap
@@ -159,8 +176,9 @@ tests/                    Vitest: data, IEEE 14-bus load flow, national model, s
 4. **Phase 4:** N-1 contingency screening of lines and plants, and IEC 60909-style fault levels with a fault simulator.
 5. **Phase 5:** one bus per voltage level, Estimated transformers with tap changers, capacitor banks and switchable line reactors.
 6. **Phase 6:** synthetic 33 kV and 11 kV feeders by region with loading, faults, outages and placeholder reliability indices.
-7. **Phase 7 (this release):** Estimated protection with fault-clearing sequences, aggregate frequency response with load shedding, and international interconnections with simulated exchange.
-8. **Next:** live SCADA integration needs TANESCO data and a backend. Before that: the Grid Code's own load-shedding schedule, single-phase faults and earth-fault protection, regional SAIFI/SAIDI from EWURA's charts, generator reactive limits.
+7. **Phase 7:** Estimated protection with fault-clearing sequences, aggregate frequency response with load shedding, and international interconnections with simulated exchange.
+8. **Phase 8 (this release):** control-room view: simulated live readings, alarms and event log, system overview, moving power flow on the map and diagrams.
+9. **Next:** real SCADA integration needs TANESCO data and a backend (only `src/data/api.ts` and `src/state/telemetry.ts` would change). Before that: the Grid Code's own load-shedding schedule, single-phase faults and earth-fault protection, regional SAIFI/SAIDI from EWURA's charts, generator reactive limits.
 
 A FastAPI + PostGIS backend can replace the static files later by changing `src/data/api.ts` only.
 

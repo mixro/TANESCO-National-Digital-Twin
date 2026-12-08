@@ -51,7 +51,7 @@ export function DataTable<T extends { id: string }>({
                         onClick={h.column.getToggleSortingHandler()}
                       >
                         <table.FlexRender header={h} />
-                        {sorted === "asc" ? (
+                        {!h.column.getCanSort() ? null : sorted === "asc" ? (
                           <ArrowUp className="size-3" />
                         ) : sorted === "desc" ? (
                           <ArrowDown className="size-3" />

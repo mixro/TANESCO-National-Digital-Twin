@@ -2,7 +2,9 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useAssets } from "@/data/api";
 import { useAssetIndex } from "@/data";
 import { KV_COLORS } from "@/lib/grid";
-import { fmt } from "@/lib/utils";
+import { cn, fmt } from "@/lib/utils";
+import { useLive } from "@/state/telemetry";
+import { loadingColor } from "@/features/simulation/loading";
 import { Badge } from "@/components/ui/badge";
 import type { Line, Plant, Substation, Value } from "@/schemas/assets";
 import { ConfidenceBadge, LocationBadge } from "@/features/inspector/ConfidenceBadge";
@@ -59,6 +61,55 @@ function Select({ value, onChange, options, label }: { value: string; onChange: 
   );
 }
 
+// ---------------- live (simulated) cells ----------------
+function LiveHead({ children }: { children: ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1" title="Simulated live reading">
+      <span className="size-1.5 rounded-full bg-emerald-500" aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+function LiveLineMw({ id }: { id: string }) {
+  const r = useLive()?.lines[id];
+  if (!r) return <span className="text-slate-400">—</span>;
+  if (!r.energised) return <span className="text-slate-400">{r.inService ? "dead" : "open"}</span>;
+  return <span className="font-mono tabular">{fmt(Math.abs(r.pFromMw), 1)}</span>;
+}
+
+function LiveLineLoading({ id }: { id: string }) {
+  const r = useLive()?.lines[id];
+  if (!r?.energised || r.loadingPct === null) return <span className="text-slate-400">—</span>;
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 font-mono tabular", r.loadingPct > 100 && "scada-blink font-semibold")}>
+      <span className="inline-block size-2 rounded-full" style={{ background: loadingColor(r.loadingPct) }} aria-hidden />
+      {fmt(r.loadingPct)}
+    </span>
+  );
+}
+
+function LiveBusV({ id }: { id: string }) {
+  const b = useLive()?.buses[id];
+  if (!b?.inModel) return <span className="text-slate-400">—</span>;
+  if (!b.energised || b.vm === null) return <span className="font-semibold text-red-600 dark:text-red-400">dead</span>;
+  const bad = b.vm < 0.95 || b.vm > 1.05;
+  return <span className={cn("font-mono tabular", bad && "text-amber-600 dark:text-amber-400")}>{b.vm.toFixed(3)}</span>;
+}
+
+function LiveBusLoad({ id }: { id: string }) {
+  const b = useLive()?.buses[id];
+  if (!b?.inModel || !b.energised) return <span className="text-slate-400">—</span>;
+  return <span className="font-mono tabular">{fmt(b.loadMw, 1)}</span>;
+}
+
+function LivePlantMw({ id }: { id: string }) {
+  const p = useLive()?.plants[id];
+  if (!p) return <span className="text-slate-400">—</span>;
+  if (!p.inService) return <span className="text-slate-400">off</span>;
+  return <span className="font-mono tabular">{fmt(p.dispatchMw, 1)}</span>;
+}
+
 // ---------------- substations ----------------
 const ss = columnHelper<Substation>();
 const substationColumns = [
@@ -80,6 +131,8 @@ const substationColumns = [
       return <span className={v !== null && v > 90 ? "font-semibold text-red-600" : ""}>{fmt(v, 1)}</span>;
     },
   }),
+  ss.accessor("id", { id: "liveV", header: () => <LiveHead>V pu</LiveHead>, enableSorting: false, cell: (c) => <LiveBusV id={c.getValue()} /> }),
+  ss.accessor("id", { id: "liveLoad", header: () => <LiveHead>Load MW</LiveHead>, enableSorting: false, cell: (c) => <LiveBusLoad id={c.getValue()} /> }),
   ss.accessor((r) => (r.n1Secure ? 1 : 0), { id: "n1", header: "N-1", cell: (c) => (c.getValue() ? "Yes" : "—") }),
   ss.accessor((r) => r.location.precision, { id: "loc", header: "Location", cell: (c) => <LocationBadge precision={c.row.original.location.precision} /> }),
 ];
@@ -127,6 +180,8 @@ const lineColumns = [
   ln.accessor("to", { header: "To", cell: (c) => <EndpointName id={c.getValue()} /> }),
   ln.accessor((r) => r.lengthKm.value ?? -1, { id: "length", header: "Length km", cell: (c) => <Num v={c.row.original.lengthKm} digits={2} /> }),
   ln.accessor((r) => r.capacityMw.value ?? -1, { id: "cap", header: "Capacity MW", cell: (c) => <Num v={c.row.original.capacityMw} digits={1} /> }),
+  ln.accessor("id", { id: "liveMw", header: () => <LiveHead>Flow MW</LiveHead>, enableSorting: false, cell: (c) => <LiveLineMw id={c.getValue()} /> }),
+  ln.accessor("id", { id: "liveLoading", header: () => <LiveHead>Loading %</LiveHead>, enableSorting: false, cell: (c) => <LiveLineLoading id={c.getValue()} /> }),
   ln.accessor((r) => r.outageCount.value ?? -1, { id: "outages", header: "Outages", cell: (c) => <Num v={c.row.original.outageCount} /> }),
   ln.accessor((r) => r.outageMinutes.value ?? -1, { id: "mins", header: "Outage min", cell: (c) => <Num v={c.row.original.outageMinutes} /> }),
   ln.accessor("geometry", {
@@ -169,6 +224,7 @@ const plantColumns = [
   pp.accessor("name", { header: "Plant" }),
   pp.accessor("fuel", { header: "Fuel" }),
   pp.accessor((r) => r.capacityMw.value ?? -1, { id: "cap", header: "Capacity MW", cell: (c) => <Num v={c.row.original.capacityMw} digits={2} /> }),
+  pp.accessor("id", { id: "liveMw", header: () => <LiveHead>Output MW</LiveHead>, enableSorting: false, cell: (c) => <LivePlantMw id={c.getValue()} /> }),
   pp.accessor("ownership", { header: "Ownership" }),
   pp.accessor("grid", { header: "Grid" }),
   pp.accessor("connectsTo", { header: "Connects to (assumed)", cell: (c) => (c.getValue() ? <EndpointName id={c.getValue() as string} /> : "—") }),

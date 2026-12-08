@@ -7,6 +7,9 @@ import { useAssetIndex } from "@/data";
 import { Inspector } from "@/features/inspector/Inspector";
 import { ConfidenceBadge } from "@/features/inspector/ConfidenceBadge";
 import { useSim } from "@/state/sim";
+import { useLive, useTrend } from "@/state/telemetry";
+import { LiveBadge } from "@/components/scada/LiveBadge";
+import { Sparkline } from "@/components/scada/Sparkline";
 import { useUi } from "@/state/ui";
 import { KV_COLORS } from "@/lib/grid";
 import { fmt } from "@/lib/utils";
@@ -15,11 +18,15 @@ import { buildPlantSld, buildSld } from "./layout";
 import { buildTopology } from "@/sim/topology";
 import { SldDiagram } from "./SldDiagram";
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ label, children, trend }: { label: string; children: ReactNode; trend?: string }) {
+  const values = useTrend(trend ?? null);
   return (
-    <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className="mt-0.5 font-mono text-sm font-semibold">{children}</p>
+    <div className="flex items-end justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">{label}</p>
+        <p className="mt-0.5 font-mono text-sm font-semibold tabular">{children}</p>
+      </div>
+      {trend && <Sparkline values={values.slice(-120)} width={64} height={24} className="text-sky-600" label={`${label}, last 2 minutes`} />}
     </div>
   );
 }
@@ -29,7 +36,8 @@ export function SingleLinePage() {
   const navigate = useNavigate({ from: "/single-line" });
   const { data: assets } = useAssets();
   const index = useAssetIndex();
-  const { inputs, result, status, toggleOutage, togglePlant, clearOutages } = useSim();
+  const { inputs, status, toggleOutage, togglePlant, clearOutages } = useSim();
+  const result = useLive();
   const selectedId = useUi((s) => s.selectedId);
   const select = useUi((s) => s.select);
   const nameOf = (id: string) => index.get(id)?.name ?? id;
@@ -98,6 +106,7 @@ export function SingleLinePage() {
             <div className="flex items-center gap-2">
               <h1 className="text-xl font-semibold">Single-line diagram</h1>
               <ConfidenceBadge level="estimated" />
+              <LiveBadge />
               {status === "running" && <Loader2 className="size-4 animate-spin text-slate-400" aria-label="Running" />}
             </div>
             <p className="mt-1 max-w-3xl text-sm text-slate-600">
@@ -154,15 +163,17 @@ export function SingleLinePage() {
             <Fact label="Status">
               {br?.energised ? <span className="text-emerald-600">Energised</span> : <span className="text-red-600">De-energised</span>}
             </Fact>
-            <Fact label="Voltage">{br?.vm != null ? `${fmt(br.vm, 3)} pu` : "—"}</Fact>
+            <Fact label="Voltage" trend={busId ? `v:${busId}` : undefined}>
+              {br?.vm != null ? `${fmt(br.vm, 3)} pu` : "—"}
+            </Fact>
             {asset.kind === "plant" ? (
               <>
-                <Fact label="Dispatch">{pr && !inputs.plantOutages.includes(asset.id) ? `${fmt(pr.dispatchMw, 1)} MW` : "0 MW"}</Fact>
+                <Fact label="Dispatch" trend={`p:${asset.id}`}>{pr && !inputs.plantOutages.includes(asset.id) ? `${fmt(pr.dispatchMw, 1)} MW` : "0 MW"}</Fact>
                 <Fact label="Capacity">{asset.capacityMw.value != null ? `${fmt(asset.capacityMw.value, 1)} MW` : "—"}</Fact>
               </>
             ) : (
               <>
-                <Fact label="Load served">{br ? `${fmt(br.energised ? br.loadMw : 0, 1)} MW` : "—"}</Fact>
+                <Fact label="Load served" trend={busId ? `load:${busId}` : undefined}>{br ? `${fmt(br.energised ? br.loadMw : 0, 1)} MW` : "—"}</Fact>
                 <Fact label="Generation here">{br ? `${fmt(br.genMw + 0, 1)} MW` : "—"}</Fact>
               </>
             )}
@@ -245,6 +256,7 @@ export function SingleLinePage() {
           <div>
             <p className="mb-1.5 font-semibold text-slate-800">Flow</p>
             <p>▲ MW leaving the busbar · ▼ MW into the busbar</p>
+            <p className="mt-1">Moving dashes show the direction of flow; faster means more heavily loaded. Values are simulated live.</p>
           </div>
         </section>
       </div>
