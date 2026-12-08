@@ -1,0 +1,9 @@
+slug,name,kind,admin_region,lat,lon,location_note
+ISINYA,Isinya (Kenya),border,KEN,-1.97,36.85,Isinya substation area in Kenya; end of the Arusha-Namanga-Isinya interconnector
+RUSUMO,Rusumo,plant-node,KAG,-2.38,30.78,Rusumo Falls on the Rwanda border
+ZANZIBAR,Zanzibar (Unguja),island,ZNZ,-6.13,39.21,Zanzibar town area; landing point of the submarine cables
+JANGWANI,Jangwani,node,DSM,-6.81,39.27,Jangwani (Dar es Salaam)
+RHINO,Rhino,node,TAN,,,Locality not identified (Tanga)
+SGR-DAR,SGR traction (Dar es Salaam),node,DSM,,,SGR traction substation; location not identified
+SGR-MORO,SGR traction (Morogoro),node,MOR,,,SGR traction substation; location not identified
+SGR-DODOMA,SGR traction (Dodoma),node,DOD,,,SGR traction substation; location not identified

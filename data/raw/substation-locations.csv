@@ -1,0 +1,73 @@
+sn,slug,admin_region,lat,lon,location_note
+1,LEMUGUR,ARU,-3.40,36.55,Lemugur locality west of Arusha city
+2,SINGIDA,SIN,-4.82,34.75,Singida town
+3,DODOMA,DOD,-6.17,35.75,Dodoma city area (Zuzu)
+4,CHALINZE-400,PWA,-6.64,38.35,Chalinze town
+5,JNHPP,PWA,-7.80,37.85,Rufiji / Stiegler's Gorge area
+6,UBUNGO-220,DSM,-6.79,39.21,Ubungo
+7,MSAMVU,MOR,-6.82,37.65,Morogoro town (Msamvu)
+8,KIDATU,MOR,-7.65,36.95,Kidatu
+9,IFAKARA,MOR,-8.13,36.68,Ifakara town
+10,TAGAMENDA,IRI,-7.73,35.75,Iringa (Tagamenda)
+11,MUFINDI,IRI,-8.30,35.30,Mafinga / Mufindi
+12,MAKAMBAKO,NJO,-8.85,34.83,Makambako town
+13,MADABA,RUV,-10.08,35.46,Madaba
+14,SONGEA,RUV,-10.68,35.65,Songea town
+15,MBEYA,MBE,-8.90,33.45,Mbeya city
+16,SHINYANGA,SHI,-3.66,33.42,Shinyanga town
+17,BULYANHULU,SHI,-3.23,32.48,Bulyanhulu mine area
+18,BUZWAGI,SHI,-3.85,32.60,Kahama / Buzwagi
+19,MWANZA,MWA,-2.52,32.90,Mwanza city
+20,MABUKI,MWA,-2.82,33.18,Mabuki (Misungwi)
+21,BABATI,MNY,-4.21,35.75,Babati town
+22,NJIRO,ARU,-3.40,36.72,Njiro (Arusha city)
+23,MPOMVU-GEITA,GEI,-2.87,32.23,Geita town
+24,NYAKANAZI,KAG,-3.03,31.23,Nyakanazi
+25,KIDAHWE,KIG,-4.85,29.75,Kidahwe (Kigoma)
+26,LUGURUNI,DSM,-6.77,39.10,Luguruni (Kibamba)
+27,KINYEREZI-1,DSM,-6.84,39.15,Kinyerezi
+28,KINYEREZI-2,DSM,-6.845,39.155,Kinyerezi
+29,KIHANSI,MOR,-8.58,35.85,Kihansi gorge
+30,MTERA,IRI,-7.13,35.98,Mtera dam
+31,UBUNGO-132,DSM,-6.792,39.215,Ubungo
+32,KUNDUCHI,DSM,-6.67,39.21,Kunduchi
+33,MAKUMBUSHO,DSM,-6.76,39.27,Makumbusho / Kijitonyama
+34,NCC,DSM,-6.81,39.29,Dar es Salaam city centre
+35,ILALA,DSM,-6.83,39.26,Ilala
+36,KIPAWA,DSM,-6.87,39.21,Kipawa
+37,MLANDIZI,PWA,-6.71,38.74,Mlandizi (spelled Malandizi in the annex)
+38,CHALINZE-132,PWA,-6.63,38.36,Chalinze town (old 132 kV substation)
+39,TABORA,TAB,-5.02,32.80,Tabora town
+40,URAMBO,TAB,-5.07,32.08,Urambo town
+41,IPOLE,TAB,-5.88,32.45,Ipole (Sikonge)
+42,INYONGA,KAT,-6.72,32.07,Inyonga
+43,MPANDA,KAT,-6.34,31.07,Mpanda town
+44,LUSU,TAB,-4.21,33.18,Lusu (Nzega)
+45,BUNDA,MAR,-2.05,33.87,Bunda town
+46,MUSOMA,MAR,-1.50,33.80,Musoma town
+47,NYAMONGO,MAR,-1.43,34.55,Nyamongo
+48,KIA,KIL,-3.43,37.07,Kilimanjaro International Airport area
+49,KIYUNGI,KIL,-3.35,37.35,Moshi (Kiyungi)
+50,SAME,KIL,-4.07,37.73,Same town
+51,MWANGA,KIL,-3.66,37.58,Mwanga town
+52,KASIGA,TAN,,,Locality not identified
+53,KANGE,TAN,-5.10,39.07,Kange (Tanga city)
+54,MAJANI-MAPANA,TAN,-5.08,39.09,Majani Mapana (Tanga city)
+55,MBAGALA,DSM,-6.90,39.27,Mbagala
+56,GONGOLAMBOTO,DSM,-6.89,39.20,Gongo la Mboto
+57,KURASINI,DSM,-6.85,39.29,Kurasini
+58,DEGE-KIGAMBONI,DSM,-6.93,39.40,Dege (Kigamboni)
+59,MAWENI,TAN,-5.12,39.05,Maweni (Tanga)
+60,MAHUMBIKA,LIN,-9.97,39.65,Mahumbika (near Lindi town)
+61,MTWARA,MTW,-10.27,40.18,Mtwara town
+62,KYAKA,KAG,-1.25,31.42,Kyaka
+63,KIBETA,KAG,-1.35,31.80,Kibeta (Bukoba)
+64,HALE,TAN,-5.30,38.62,Hale
+65,NPF,TAN,-5.33,38.65,New Pangani Falls
+66,KIBARA,MAR,-2.13,33.47,Kibara
+67,KONDOA,DOD,-4.90,35.78,Kondoa town
+68,MBULU,MNY,-3.85,35.53,Mbulu town
+69,KARATU,ARU,-3.34,35.67,Karatu town
+70,MAKUYUNI,KIL,,,Locality not identified (Kilimanjaro per annex)
+71,SUMBAWANGA,RUK,-7.97,31.62,Sumbawanga town
+72,NYM,KIL,-3.80,37.47,Nyumba ya Mungu dam
