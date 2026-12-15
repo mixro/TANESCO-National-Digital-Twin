@@ -1,5 +1,5 @@
 import { Link, Outlet, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import {
   Activity,
   AudioWaveform,
@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Logo } from "@/components/Logo";
+import { useMenu } from "@/state/menu";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useApplyTheme } from "@/state/theme";
 import { useSimulationRunner } from "@/state/sim";
@@ -79,17 +81,22 @@ export function Layout() {
   useTelemetryRunner();
   useLabRunner();
   // Below md the side menu is an off-canvas drawer opened from the bottom bar's More button.
-  const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpen = useMenu((s) => s.mobileOpen);
+  const setMenuOpen = useMenu((s) => s.setMobileOpen);
+  const collapsed = useMenu((s) => s.collapsed);
+  const toggleMobile = useMenu((s) => s.toggleMobile);
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => setMenuOpen(false), [pathname, setMenuOpen]);
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [menuOpen]);
+  }, [menuOpen, setMenuOpen]);
   return (
     <div className="flex h-full flex-col">
+      {/* Installed iOS app: the status bar is translucent, so this strip (zero height in a browser) sits behind it. */}
+      <div className="h-[env(safe-area-inset-top)] shrink-0 bg-[#1746c9] dark:bg-(--surface-sidebar)" aria-hidden />
       <StatusBar />
       <LabBanner />
       <div className="relative flex min-h-0 flex-1">
@@ -100,12 +107,15 @@ export function Layout() {
           className={cn(
             "flex w-60 shrink-0 flex-col border-r border-slate-200 bg-white dark:bg-(--surface-sidebar)",
             // Mobile: fixed drawer above the bottom bar; desktop: static column as before.
-            "max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-72 max-md:max-w-[85vw] max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:shadow-2xl max-md:transition-transform max-md:duration-200",
+            "max-md:fixed max-md:top-[env(safe-area-inset-top)] max-md:bottom-0 max-md:left-0 max-md:z-50 max-md:w-72 max-md:max-w-[85vw] max-md:pb-[calc(3.5rem+env(safe-area-inset-bottom))] max-md:shadow-2xl max-md:transition-transform max-md:duration-200",
             menuOpen ? "max-md:translate-x-0" : "max-md:-translate-x-full max-md:invisible",
+            collapsed && "md:hidden",
           )}
         >
           <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2 md:hidden">
-            <span className="text-sm font-semibold">Menu</span>
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <Logo className="size-6" /> Tanzania Grid Twin
+            </span>
             <button onClick={() => setMenuOpen(false)} className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close menu">
               <X className="size-4" />
             </button>
@@ -150,7 +160,7 @@ export function Layout() {
         <AlarmPanel />
       </div>
       <AlarmTicker />
-      <BottomNav menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((o) => !o)} />
+      <BottomNav menuOpen={menuOpen} onToggleMenu={toggleMobile} />
     </div>
   );
 }
