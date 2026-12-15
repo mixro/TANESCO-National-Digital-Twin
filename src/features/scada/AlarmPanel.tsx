@@ -114,7 +114,7 @@ export function AlarmTicker() {
   const top = alarms.find((a) => !a.acked) ?? null;
   const last = events[0];
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-3 border-t border-slate-200 bg-white px-3 text-[11px] dark:bg-(--surface-sidebar)">
+    <footer className="flex h-7 shrink-0 items-center gap-3 overflow-hidden border-t border-slate-200 bg-white px-3 text-[11px] dark:bg-(--surface-sidebar)">
       {top ? (
         <button onClick={() => setPanel("alarms")} className="flex min-w-0 items-center gap-1.5">
           {(() => {
@@ -138,7 +138,12 @@ export function AlarmTicker() {
         <span className="text-slate-500">No alarms.</span>
       )}
       <span className="ml-auto shrink-0 text-amber-800">
-        Independent research and simulation platform. <strong>Not an official TANESCO or EWURA system.</strong> All live readings are simulated.
+        <span className="md:hidden" title="Independent research and simulation platform. Not an official TANESCO or EWURA system. All live readings are simulated.">
+          Simulated. <strong>Not official.</strong>
+        </span>
+        <span className="hidden md:inline">
+          Independent research and simulation platform. <strong>Not an official TANESCO or EWURA system.</strong> All live readings are simulated.
+        </span>
       </span>
     </footer>
   );

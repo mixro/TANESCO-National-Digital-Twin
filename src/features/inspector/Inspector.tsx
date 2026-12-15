@@ -35,7 +35,7 @@ export function Inspector() {
   return (
     <aside
       aria-label="Asset inspector"
-      className="flex h-full w-[380px] shrink-0 flex-col border-l border-slate-200 bg-white"
+      className="flex h-full w-[380px] shrink-0 flex-col border-l border-slate-200 bg-white max-md:absolute max-md:inset-0 max-md:z-30 max-md:w-full max-md:border-l-0"
     >
       <header className="flex items-start justify-between gap-2 border-b border-slate-200 px-4 py-3">
         <div className="min-w-0">

@@ -78,14 +78,14 @@ export function StatusBar() {
 
   return (
     <header className="flex h-14 shrink-0 items-center border-b border-slate-200 bg-white dark:bg-(--surface-sidebar)">
-      <div className="flex w-60 shrink-0 items-center gap-2 px-4">
+      <div className="flex shrink-0 items-center gap-2 px-3 md:w-60 md:px-4">
         <Network className="size-6 text-sky-700 dark:text-[#22d3ee]" />
         <div className="leading-tight">
-          <p className="text-sm font-semibold">Tanzania Grid Twin</p>
-          <p className="text-[10px] uppercase tracking-wider text-slate-500">Control room view</p>
+          <p className="hidden text-sm font-semibold sm:block">Tanzania Grid Twin</p>
+          <p className="hidden text-[10px] uppercase tracking-wider text-slate-500 sm:block">Control room view</p>
         </div>
       </div>
-      <div className="flex min-w-0 flex-1 items-center overflow-x-auto" aria-live="off">
+      <div className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto" aria-live="off">
         <div className={cn("flex items-center gap-2 border-l border-slate-200 px-3")} title="System frequency (simulated)">
           <div className="leading-tight">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Frequency</p>
@@ -112,7 +112,7 @@ export function StatusBar() {
         />
         {r?.maxLoading && <span className="-ml-2 mr-2 inline-block size-2 rounded-full" style={{ background: loadingColor(r.maxLoading.pct) }} aria-hidden />}
       </div>
-      <div className="flex shrink-0 items-center gap-3 px-3">
+      <div className="flex shrink-0 items-center gap-2 px-2 sm:gap-3 sm:px-3">
         <button
           onClick={() => setPanel(panel === "alarms" ? null : "alarms")}
           className={cn(
@@ -138,7 +138,9 @@ export function StatusBar() {
           <ScrollText className="size-4" />
         </button>
         <div className="flex items-center gap-1">
-          <LiveBadge paused={paused} />
+          <span className="hidden sm:contents">
+            <LiveBadge paused={paused} />
+          </span>
           <button
             onClick={() => setPaused(!paused)}
             className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
@@ -148,7 +150,9 @@ export function StatusBar() {
             {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
           </button>
         </div>
-        <Clock />
+        <div className="hidden sm:block">
+          <Clock />
+        </div>
       </div>
     </header>
   );
