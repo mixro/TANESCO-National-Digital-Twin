@@ -2,14 +2,26 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Tanzania Grid Twin: digital twin of Tanzania's national power grid</title>
     <meta name="description" content="Independent research digital twin of Tanzania's national grid: live map, load flow, N-1, faults and protection, frequency response and a simulation lab. Readings are simulated; not an official TANESCO system." />
-    <meta name="theme-color" content="#0b0f14" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0e141b" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="%BASE%favicon.svg" />
-    <link rel="apple-touch-icon" href="%BASE%apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="%BASE%icons/favicon-32.png" />
     <link rel="manifest" href="%BASE%site.webmanifest" />
+
+    <!-- Installed app (Add to Home Screen). iOS reads these instead of the manifest. -->
+    <link rel="apple-touch-icon" sizes="180x180" href="%BASE%apple-touch-icon.png" />
+    <meta name="application-name" content="Grid Twin" />
+    <meta name="apple-mobile-web-app-title" content="Grid Twin" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="msapplication-TileColor" content="#1e7cf2" />
+    <meta name="msapplication-TileImage" content="%BASE%icons/icon-192.png" />
 
     <!-- Social previews (WhatsApp, Facebook, LinkedIn, X, Telegram, Slack). Image URLs are made absolute at build
          time from SITE_URL; see "Share previews" in the README. -->

@@ -19,6 +19,19 @@
   [headers.values]
     Cache-Control = "no-cache"
 
+# The service worker and manifest must not be cached long, or installed apps miss updates.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"
+
+[[headers]]
+  for = "/site.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+    Cache-Control = "no-cache"
+
 # SPA fallback. Real files (assets, data/*.json, images) are served first because this rule is not forced.
 [[redirects]]
   from = "/*"

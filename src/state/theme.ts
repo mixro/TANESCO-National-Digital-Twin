@@ -39,5 +39,10 @@ export function useApplyTheme() {
     const root = document.documentElement;
     root.classList.toggle("dark", theme === "dark");
     root.style.colorScheme = theme;
+    // Browser chrome and the installed app's status bar follow the app theme, not only the OS one.
+    for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+      m.content = theme === "dark" ? "#0e141b" : "#ffffff";
+      m.removeAttribute("media");
+    }
   }, [theme]);
 }
