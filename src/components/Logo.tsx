@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * App mark: a white bolt with an outlined "twin" bolt behind it on a cyan-to-blue squircle.
- * Same artwork as public/favicon.svg and the app icons (rendered by scripts/render-icons.cjs).
+ * Same artwork as the app icons (public/icons/logo-full.svg, rendered by scripts/render-icons.cjs).
  */
 export function Logo({ className }: { className?: string }) {
   const id = useId();

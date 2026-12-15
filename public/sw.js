@@ -6,7 +6,7 @@
  *  - Other hosts (map tiles, fonts) pass through untouched.
  * Bump VERSION to drop every old cache.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const MATCH = { ignoreVary: true }; // hosts add "Vary: Origin", which would stop module scripts matching their cached copy
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = `runtime-${VERSION}`;
@@ -31,7 +31,7 @@ self.addEventListener("install", (event) => {
         const code = await fetch(js).then((r) => r.text()).catch(() => "");
         for (const m of code.matchAll(/[\w-]+-[\w-]{8}\.m?js/g)) bundles.push(new URL(m[0], js).href);
       }
-      const extra = ["site.webmanifest", "favicon.svg", "apple-touch-icon.png", "icons/icon-192.png", ...DATA.map((d) => `data/${d}`)].map((u) => new URL(u, scope).href);
+      const extra = ["site.webmanifest", "apple-touch-icon.png?v=2", "icons/icon-192.png?v=2", "icons/icon-512.png?v=2", "icons/favicon-32.png?v=2", ...DATA.map((d) => `data/${d}`)].map((u) => new URL(u, scope).href);
       // One missing file must not stop the install, so add them one by one.
       await Promise.all([...bundles, ...extra].map((u) => runtime.add(u).catch(() => {})));
     })(),

@@ -8,28 +8,120 @@
   "start_url": "./#/overview",
   "scope": "./",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#0b0f14",
   "theme_color": "#0e141b",
-  "categories": ["utilities", "education", "productivity"],
+  "categories": [
+    "utilities",
+    "education",
+    "productivity"
+  ],
   "icons": [
-    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+    {
+      "src": "icons/icon-192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-192.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon-512.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "apple-touch-icon.png?v=2",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
   ],
   "shortcuts": [
-    { "name": "System overview", "short_name": "Overview", "url": "./#/overview", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "National map", "short_name": "Map", "url": "./#/map", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Simulation lab", "short_name": "Lab", "url": "./#/lab", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Single-line diagrams", "short_name": "SLD", "url": "./#/single-line", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    {
+      "name": "System overview",
+      "short_name": "Overview",
+      "url": "./#/overview",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=2",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "National map",
+      "short_name": "Map",
+      "url": "./#/map",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=2",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Simulation lab",
+      "short_name": "Lab",
+      "url": "./#/lab",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=2",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Single-line diagrams",
+      "short_name": "SLD",
+      "url": "./#/single-line",
+      "icons": [
+        {
+          "src": "icons/icon-192.png?v=2",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ],
   "screenshots": [
-    { "src": "screenshots/phone-overview.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "System overview on a phone" },
-    { "src": "screenshots/phone-map.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "National grid map on a phone" },
-    { "src": "screenshots/desktop-overview.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide", "label": "Control room overview on a desktop" }
+    {
+      "src": "screenshots/phone-overview.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "System overview on a phone"
+    },
+    {
+      "src": "screenshots/phone-map.png",
+      "sizes": "780x1688",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "National grid map on a phone"
+    },
+    {
+      "src": "screenshots/desktop-overview.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Control room overview on a desktop"
+    }
   ]
 }
